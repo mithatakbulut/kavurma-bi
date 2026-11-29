@@ -183,6 +183,18 @@ h1[tabindex="-1"]:focus { outline: none; }
 }
 .user strong { display: block; font-size: 13px; line-height: 16px; font-weight: 500; }
 .user span { display: block; color: var(--faint); font-size: 12px; line-height: 15px; }
+.role-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.role-switch-label { flex: none; color: var(--faint); font-size: 11px; line-height: 15px; }
+.role-switch-select { width: 100%; min-width: 0; height: 28px; padding-left: 8px; }
 
 .avatar {
   display: grid;
@@ -1854,6 +1866,70 @@ h1[tabindex="-1"]:focus { outline: none; }
   gap: 2px 12px;
   color: var(--faint);
   font-family: var(--font-mono); /* taste-skill-ignore: demo credentials are keys */
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.role-matrix {
+  margin-top: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.role-matrix-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.role-matrix-toggle:hover { background: var(--raised); }
+.role-matrix-title { font-size: 12px; line-height: 16px; font-weight: 500; }
+.role-matrix-meta { margin-left: auto; color: var(--faint); font-size: 11px; line-height: 15px; white-space: nowrap; }
+.role-matrix-toggle svg {
+  width: 14px; height: 14px;
+  flex: none;
+  color: var(--faint);
+  transition: transform var(--t-ui) var(--ease-out);
+}
+.role-matrix-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.role-matrix-panel { padding: 0 12px 12px; border-top: 1px solid var(--border); }
+.role-matrix-panel[hidden] { display: none; }
+.perm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  line-height: 15px;
+}
+.perm-table th,
+.perm-table td { padding: 7px 5px; border-top: 1px solid var(--rule); text-align: center; }
+.perm-table thead th { border-top: 0; color: var(--faint); font-weight: 500; }
+.perm-table th:first-child { padding-left: 0; text-align: left; }
+.perm-table tbody th { color: var(--muted); font-weight: 500; }
+.perm-table th:not(:first-child),
+.perm-table td { width: 52px; }
+.perm-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.perm-full { background: var(--pill-positive-bg); color: var(--pill-positive-ink); }
+.perm-read { background: var(--pill-warning-bg); color: var(--pill-warning-ink); }
+.perm-none { background: var(--pill-neutral-bg); color: var(--pill-neutral-ink); }
+.role-matrix-note {
+  margin-top: 9px;
+  color: var(--faint);
   font-size: 11px;
   line-height: 15px;
 }

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import data from '../data.js';
-import { canActRole, ROLE_VIEWS } from '../lib/roles.js';
+import { buildRoleSwitchRecord, canActRole, ROLE_VIEWS } from '../lib/roles.js';
 
 export { ACTOR_ROLES, ROLE_VIEWS } from '../lib/roles.js';
 export const SESSION_KEY = data.auth.sessionKey;
@@ -51,13 +51,28 @@ export function AuthProvider({ children }) {
     setSession(null);
   }, []);
 
+  // Demo-only: keep the signed-in identity but swap which role it acts as.
+  // The persisted record is updated first so a reload keeps the new role.
+  const switchRole = useCallback((role) => {
+    const next = buildRoleSwitchRecord(session, role);
+    if (!next) return null;
+    try {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
+    } catch {
+      /* The switch still applies in memory when storage is unavailable. */
+    }
+    setSession(next);
+    return next;
+  }, [session]);
+
   const value = useMemo(() => ({
     session,
     signIn,
     signOut,
+    switchRole,
     canAct: Boolean(session) && canActRole(session.role),
     canView: (view) => Boolean(session) && ROLE_VIEWS[session.role].includes(view)
-  }), [session, signIn, signOut]);
+  }), [session, signIn, signOut, switchRole]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

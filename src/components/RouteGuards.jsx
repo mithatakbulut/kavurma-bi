@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
@@ -20,9 +20,14 @@ export function RequireRole({ view, children }) {
   const showToast = useToast();
   const location = useLocation();
   const allowed = Boolean(session) && canView(view);
+  const lastRole = useRef(session?.role);
 
   useEffect(() => {
-    if (session && !allowed) {
+    // A role switch on this view is confirmed by the layout's own toast. Only
+    // an unchanged role reaching a forbidden URL is an unauthorized visit.
+    const roleChanged = lastRole.current !== session?.role;
+    lastRole.current = session?.role;
+    if (session && !allowed && !roleChanged) {
       showToast('Bu görünüm için yetkiniz yok; genel bakışa yönlendirildiniz.');
     }
   }, [session, allowed, showToast]);
