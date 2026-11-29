@@ -6,7 +6,7 @@ import { useToast } from '../context/ToastContext.jsx';
 import { DRAWER_PARAM, readDrawerParam, withoutDrawerParam, withDrawerParam } from '../lib/drawerQuery.js';
 import { buildActionItem } from '../lib/actionQueue.js';
 import { downloadCsv, initials } from '../lib/format.js';
-import { canAddInterventionNote } from '../lib/roles.js';
+import { canAddInterventionNote, ROLE_LABELS, ROLE_ORDER, roleSwitchTarget } from '../lib/roles.js';
 import { normalizeQuery } from '../lib/searchNav.js';
 import { buildInterventionIndex, createInterventionNote } from '../lib/subscriberRisk.js';
 import BrandMark from './BrandMark.jsx';
@@ -77,7 +77,7 @@ const NAV_ITEMS = [
 const customerById = new Map(data.customers.map((customer) => [customer.id, customer]));
 
 export default function AppLayout() {
-  const { session, canAct, signOut } = useAuth();
+  const { session, canAct, signOut, switchRole } = useAuth();
   const showToast = useToast();
   const location = useLocation();
   const navigate = useNavigate();
@@ -342,6 +342,25 @@ export default function AppLayout() {
     navigate('/giris', { replace: true });
   };
 
+  // Demo role switching stays inside the current identity. A viewer switch on
+  // /aksiyonlar navigates out before the route guard can render, then confirms
+  // the switch rather than reporting an unauthorized view.
+  const handleRoleSwitch = (event) => {
+    const role = event.target.value;
+    if (role === session.role) return;
+    const next = switchRole(role);
+    if (!next) return;
+    showToast(`Aktif rol değiştirildi: ${ROLE_LABELS[role]}`);
+    const target = roleSwitchTarget(role, location.pathname);
+    if (target) {
+      setMessageId(null);
+      setStoredDrawerId(null);
+      setActionId(null);
+      setMenuOpen(false);
+      navigate(target, { replace: true });
+    }
+  };
+
   const messageCustomer = messageId ? customerById.get(messageId) : null;
   const drawerCustomer = drawerId ? customerById.get(drawerId) : null;
   const currentAction = actionId ? actions.find((item) => item.id === actionId) : null;
@@ -397,6 +416,19 @@ export default function AppLayout() {
                 <span>{session.title}</span>
               </div>
             </div>
+            <label className="role-switch" htmlFor="active-role">
+              <span className="role-switch-label">Rol</span>
+              <select
+                className="select role-switch-select"
+                id="active-role"
+                value={session.role}
+                onChange={handleRoleSwitch}
+              >
+                {ROLE_ORDER.map((role) => (
+                  <option value={role} key={role}>{ROLE_LABELS[role]}</option>
+                ))}
+              </select>
+            </label>
             <button className="signout" type="button" onClick={handleSignOut}>
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 6V4.5A1.5 1.5 0 0 0 10.5 3h-5A1.5 1.5 0 0 0 4 4.5v11A1.5 1.5 0 0 0 5.5 17h5a1.5 1.5 0 0 0 1.5-1.5V14" />
