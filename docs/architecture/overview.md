@@ -8,6 +8,7 @@ change that alters a component or a boundary.
 | Component | Responsibility | Owner |
 |---|---|---|
 | `src/` or `cmd/` | Application code | TODO |
+| `src/lib/channelStats.js` | Acquisition-channel ranking, derived loss rate and the card-level health summary. Pure functions, unit-tested in `test/channel-stats.test.js` | Repository owner |
 | `.harness/` | Machine-readable project contract and policy | Repository owner |
 | `scripts/` | Bootstrap, verification and diagnostic gates | Repository owner |
 
@@ -24,6 +25,9 @@ change that alters a component or a boundary.
 
 List the rules a change must not break. Examples of the form:
 
+- The acquisition-channel card on `/genel-bakis` reads its row order, shares
+  and loss figures from `src/lib/channelStats.js`; views format those values and
+  never recompute them.
 - Every command in `.harness/project.yaml` is an argv array, never a shell
   string.
 - A required check either runs and passes or fails; `not_applicable` requires a
