@@ -35,13 +35,14 @@ sahibi tarafından yapılandırılmalıdır; bkz. `docs/github-setup.md`.
 | --- | --- | --- |
 | `/giris` | Demo giriş kapısı | Herkes; oturum açıksa `/genel-bakis`'e döner |
 | `/genel-bakis` | Genel bakış | `admin`, `operations`, `viewer` |
-| `/aboneler` | Aboneler; `?filter=all\|risk\|healthy`, `?q=<arama>` | `admin`, `operations`, `viewer` |
+| `/aboneler` | Aboneler; `?filter=all\|risk\|healthy`, `?q=<arama>`, `?drawer=<abone no>` | `admin`, `operations`, `viewer` |
 | `/aksiyonlar` | Aksiyon kuyruğu | `admin`, `operations`; `viewer` `/genel-bakis`'e yönlenir |
 | `/partiler` | Kavurma partileri | `admin`, `operations`, `viewer` |
 | `/` ve bilinmeyen yollar | Oturum varsa `/genel-bakis`, yoksa `/giris` | — |
 
 - Adresler artık hash değil, gerçek yollardır: `#aboneler` yerine `/aboneler`.
 - `/aboneler` filtre ve arama durumunu sorgu parametrelerinde tutar; bağlantı paylaşılabilir ve yenilemede korunur. Sıralama yalnızca arayüz durumudur.
+- Abone çekmecesi `/aboneler?drawer=<abone no>` ile adreslenir; kapatınca yalnızca `drawer` parametresi silinir, `filter` ve `q` korunur. Çekmecede **Özet** ve **Risk & Müdahale** sekmeleri vardır; hızlı müdahale notunu yalnızca `admin` ve `operations` ekleyebilir, `viewer` günlüğü salt okunur görür.
 - Oturum yokken korumalı bir yola girilirse `/giris`'e yönlenir; başarılı girişten sonra istendiği yola döner.
 - `viewer` rolü `/aksiyonlar` adresine doğrudan girdiğinde `/genel-bakis`'e yönlendirilir ve kısa bir bilgi gösterilir.
 - Her görünümün kendi `document.title` değeri, aktif kenar çubuğu bağlantısı ve breadcrumb etiketi vardır.

@@ -953,6 +953,156 @@ h1[tabindex="-1"]:focus { outline: none; }
 .detail-actions { margin-top: auto; padding-top: 18px; }
 .detail-inner .dialog-hint { margin-top: 12px; }
 
+/* drawer tabs */
+.detail-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin-top: 16px;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--raised);
+}
+.detail-tab {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color var(--t-hover) ease, color var(--t-hover) ease;
+}
+.detail-tab:hover { color: var(--text); }
+.detail-tab[aria-selected="true"] {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+}
+.detail-panel { padding-top: 4px; }
+.detail-panel[hidden] { display: none; }
+.detail-panel:focus-visible { outline-offset: 4px; }
+
+/* risk & intervention tab */
+.risk-panel { display: flex; flex-direction: column; gap: 20px; }
+.risk-section { min-width: 0; }
+.risk-section h3 { font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: -0.005em; }
+.risk-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.risk-section-note { color: var(--faint); font-size: 11px; line-height: 16px; white-space: nowrap; }
+.risk-factors { display: flex; flex-direction: column; gap: 11px; margin-top: 12px; }
+.risk-factor { display: flex; flex-direction: column; gap: 5px; }
+.risk-factor-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.risk-factor-label { color: var(--text); font-weight: 500; }
+.risk-factor-points { color: var(--muted); font-variant-numeric: tabular-nums; }
+.risk-factor-track {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--raised);
+  overflow: hidden;
+}
+.risk-factor-track i { display: block; height: 4px; border-radius: 2px; background: var(--accent); }
+.risk-factor-detail { color: var(--faint); font-size: 11px; line-height: 16px; overflow-wrap: anywhere; }
+.risk-model-note {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+  color: var(--faint);
+  font-size: 11px;
+  line-height: 16px;
+}
+.risk-rationale {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+}
+.risk-rationale ul { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.risk-rationale li {
+  position: relative;
+  padding-left: 14px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+.risk-rationale li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 7px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--control);
+}
+
+/* intervention log */
+.detail-log { margin-top: 6px; border-top: 1px solid var(--rule); }
+.detail-log-item { padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.detail-log-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.detail-log-author { font-size: 12px; line-height: 16px; font-weight: 500; }
+.detail-log-role { margin-left: 6px; color: var(--faint); font-size: 11px; font-weight: 400; }
+.detail-log-time { color: var(--faint); font-size: 11px; line-height: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.detail-log-text {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.detail-log-empty {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* quick intervention note */
+.note-form {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--raised);
+}
+.note-form label { display: block; font-size: 12px; line-height: 16px; font-weight: 500; }
+.note-form textarea {
+  width: 100%;
+  min-height: 78px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.note-form textarea[aria-invalid="true"] { border-color: var(--negative); }
+.note-form-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.note-count { color: var(--faint); font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.note-error { margin-top: 6px; color: var(--negative); font-size: 11px; line-height: 16px; }
+.note-readonly {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
 /* ---------- actions view & centered modal ---------- */
 .actions-table .action-signal-sub {
   display: block;
