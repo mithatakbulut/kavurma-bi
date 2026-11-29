@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { fmtDay } from '../lib/format.js';
+import { NOTE_MIN, validateResolutionNote } from '../lib/actionQueue.js';
 
 const DEFAULT_RESOLUTION = {
   teslimat: 'Ücretsiz telafi kutusu gönder',
@@ -19,11 +20,13 @@ const RESOLUTION_OPTIONS = [
 export default function ActionDialog({ action, customer, onClose, onSave, onReopen, onMessage }) {
   const dialogRef = useRef(null);
   const typeRef = useRef(null);
+  const noteRef = useRef(null);
   const resolved = action.status === 'resolved';
   const [type, setType] = useState(
     action.resolution || DEFAULT_RESOLUTION[action.category] || 'Birebir arama ile çözüldü'
   );
   const [note, setNote] = useState(action.note || '');
+  const [noteError, setNoteError] = useState('');
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -39,7 +42,19 @@ export default function ActionDialog({ action, customer, onClose, onSave, onReop
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    onSave(type, note.trim());
+    const result = validateResolutionNote(note);
+    if (!result.ok) {
+      setNoteError(result.error);
+      noteRef.current?.focus();
+      return;
+    }
+    setNoteError('');
+    onSave(type, result.value);
+  };
+
+  const handleNoteChange = (event) => {
+    setNote(event.target.value);
+    if (noteError) setNoteError('');
   };
 
   return (
@@ -65,7 +80,7 @@ export default function ActionDialog({ action, customer, onClose, onSave, onReop
         <div className="msg-context action-context">
           <div className="action-context-top">
             <p className="who">{customer.name}</p>
-            <span className={`pill ${resolved ? 'positive' : 'neutral'}`}>{resolved ? 'Çözüldü' : 'Bekliyor'}</span>
+            <span className={`pill ${resolved ? 'positive' : 'neutral'}`}>{resolved ? 'Çözümlendi' : 'Bekliyor'}</span>
           </div>
           <p className="meta">
             {action.id} · {action.categoryLabel} · {customer.plan} · hedef {fmtDay(action.due)}
@@ -92,12 +107,19 @@ export default function ActionDialog({ action, customer, onClose, onSave, onReop
             <label htmlFor="action-note">Operasyon notu</label>
             <textarea
               id="action-note"
+              ref={noteRef}
               rows="4"
               placeholder="Örn. 24 Kasım partisine telafi kutusu eklendi, kargo takip kodu paylaşıldı."
               spellCheck="false"
               value={note}
-              onChange={(event) => setNote(event.target.value)}
+              aria-invalid={noteError ? 'true' : undefined}
+              aria-describedby="action-note-hint action-note-error"
+              onChange={handleNoteChange}
             />
+            <p className="field-hint" id="action-note-hint">
+              Çözümlenen aksiyonlar için en az {NOTE_MIN} karakterlik not gerekir.
+            </p>
+            <p className="field-error" id="action-note-error" aria-live="polite">{noteError}</p>
           </div>
         </div>
 

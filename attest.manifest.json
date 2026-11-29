@@ -102,20 +102,26 @@
         "admin",
         "operations"
       ],
-      "description": "Operations queue for delivery, payment and win-back actions tied to at-risk subscribers, with category chips, a status filter, a resolution modal (compensation type plus operations note, mark resolved or reopen) and a handoff to the subscriber message draft.",
+      "description": "Operations queue for delivery, payment and win-back actions tied to at-risk subscribers, with status-scoped category chips, a sort selector, risk priority pills, a live pending/resolved summary bar, a resolution modal (compensation type plus a minimum-length operations note, mark resolved or reopen) and a handoff to the subscriber message draft.",
       "files": [
         "src/App.jsx",
         "src/components/AppLayout.jsx",
         "src/components/RouteGuards.jsx",
         "src/views/Actions.jsx",
+        "src/lib/actionQueue.js",
         "src/components/ActionDialog.jsx",
         "src/data.js"
       ],
       "notes": [
         "Protected route: without a session, /aksiyonlar redirects to /giris; with the viewer role it redirects to /genel-bakis and shows a non-blocking notice.",
         "The actions navigation link, CSV export, message buttons and resolution controls are hidden for the viewer role.",
-        "Category filter values are all|teslimat|odeme|geri-kazanim; status filter values are all|pending|resolved.",
-        "Resolving or reopening an action updates only in-memory demo state and resets on reload.",
+        "Category filter values are all|teslimat|odeme|geri-kazanim; status filter values are all|pending|resolved; sort values are risk (Öncelik (Risk)), status (Durum) and date (Tarih).",
+        "Category chip counts are computed over the rows matching the selected status filter, so the badges answer how many open or resolved items each category holds.",
+        "The summary bar above the queue shows the pending and resolved counts plus a resolved-share track for the selected category and is announced politely when a resolution changes it.",
+        "Each row carries a priority pill from the linked subscriber's risk score: Kritik at 75 and above, Yüksek from 55 to 74, Normal below 55; the pill title exposes the exact score.",
+        "Sorting is deterministic: priority sorts by risk descending, status keeps pending above resolved and then by risk, and date orders by target date; ties fall back to the due date and the action id, so the rendered order never depends on the input order.",
+        "The resolution modal requires an operations note of at least 8 non-space characters before an action can be marked resolved or updated; a short or empty note keeps the dialog open, moves focus to the note field, sets aria-invalid=true and announces a Turkish error in a polite live region.",
+        "Resolving or reopening an action updates only in-memory demo state, shows a toast and resets on reload; resolving keeps the row reachable through the Çözümlendi status filter, where Düzenle reopens it and Yeniden aç returns it to the pending queue.",
         "The row action button opens the resolution modal, while the row itself opens the subscriber drawer."
       ]
     },
