@@ -4,6 +4,7 @@ import data from '../data.js';
 import { MessageButton, SubscriberOpen } from '../components/SubscriberActions.jsx';
 import SubscriberSearch from '../components/SubscriberSearch.jsx';
 import { fmtDay, int, RISK_FLOOR } from '../lib/format.js';
+import { matchesQuery, normalizeQuery } from '../lib/searchNav.js';
 
 const SORTERS = {
   name: (a, b) => a.name.localeCompare(b.name, 'tr'),
@@ -28,6 +29,7 @@ export default function Subscribers() {
 
   const rawFilter = searchParams.get('filter');
   const filter = FILTERS.includes(rawFilter) ? rawFilter : 'all';
+  const query = normalizeQuery(searchParams.get('q') ?? '');
 
   useEffect(() => {
     if (rawFilter && !FILTERS.includes(rawFilter)) {
@@ -41,10 +43,11 @@ export default function Subscribers() {
     let list = data.customers.slice();
     if (filter === 'risk') list = list.filter((customer) => customer.risk >= RISK_FLOOR);
     if (filter === 'healthy') list = list.filter((customer) => customer.risk < RISK_FLOOR);
+    if (query.trim()) list = list.filter((customer) => matchesQuery(customer, query));
     const sorter = SORTERS[sort] || SORTERS.risk;
     const direction = dir === 'asc' ? 1 : -1;
     return list.sort((a, b) => direction * sorter(a, b) || a.name.localeCompare(b.name, 'tr'));
-  }, [filter, sort, dir]);
+  }, [filter, sort, dir, query]);
 
   const counts = {
     all: data.customers.length,
@@ -56,6 +59,16 @@ export default function Subscribers() {
     const params = new URLSearchParams(searchParams);
     if (next === 'all') params.delete('filter');
     else params.set('filter', next);
+    setSearchParams(params, { replace: true });
+  };
+
+  // The toolbar search is URL state: ?q= survives reloads and deep links, and
+  // the same query is applied to the rows below.
+  const setQueryParam = (next) => {
+    const params = new URLSearchParams(searchParams);
+    const value = normalizeQuery(next);
+    if (value.trim()) params.set('q', value);
+    else params.delete('q');
     setSearchParams(params, { replace: true });
   };
 
@@ -106,6 +119,8 @@ export default function Subscribers() {
         <SubscriberSearch
           inputRef={searchRef}
           onSelect={openDrawer}
+          value={query}
+          onQueryChange={setQueryParam}
           placeholder="İsim veya sinyal ara"
         />
         <div className="chips" role="group" aria-label="Abone filtresi">
