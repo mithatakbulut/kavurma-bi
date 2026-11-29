@@ -6,6 +6,7 @@ import {
   CAPACITY_BANDS,
   GREEN_KG_PER_BOX,
   RISK_LIST_PATH,
+  batchKpis,
   boxesToKg,
   capacityUtilization,
   skippedImpact,
@@ -34,7 +35,7 @@ test('batch totals sum boxes, kilos and per-status counts', () => {
   assert.equal(totals.count, 3);
   assert.equal(totals.boxes, 750);
   assert.equal(totals.kg, 188);
-  assert.deepEqual(totals.byStatus, { roasted: 1, packing: 0, planned: 2 });
+  assert.deepEqual(totals.byStatus, { planned: 2, roasting: 0, packing: 0, roasted: 1 });
 });
 
 test('batch totals ignore junk rows instead of returning NaN', () => {
@@ -47,9 +48,9 @@ test('batch totals ignore junk rows instead of returning NaN', () => {
   assert.equal(totals.count, 2);
   assert.equal(totals.boxes, 380);
   assert.equal(totals.kg, 95);
-  assert.deepEqual(totals.byStatus, { roasted: 1, packing: 0, planned: 0 });
+  assert.deepEqual(totals.byStatus, { planned: 0, roasting: 0, packing: 0, roasted: 1 });
   assert.deepEqual(summarizeBatches(null), {
-    count: 0, boxes: 0, kg: 0, byStatus: { roasted: 0, packing: 0, planned: 0 }
+    count: 0, boxes: 0, kg: 0, byStatus: { planned: 0, roasting: 0, packing: 0, roasted: 0 }
   });
 });
 
@@ -236,4 +237,87 @@ test('the bundled retention exposure matches the week shown on /partiler', () =>
   assert.ok(impact.affected.every((customer) => customer.risk >= 35));
   assert.deepEqual(impact.affected.map((customer) => customer.risk), [...impact.affected.map((c) => c.risk)].sort((a, b) => b - a));
   assert.deepEqual(impact.openBatches, { count: 4, boxes: 924, kg: 232 });
+});
+
+test('the live KPI projection splits completed and open work from the same rows', () => {
+  const kpis = batchKpis(data.roastBatches);
+  assert.equal(kpis.count, 6);
+  assert.equal(kpis.boxes, 1764);
+  assert.equal(kpis.kg, 442);
+  assert.equal(kpis.completedCount, 2);
+  assert.equal(kpis.completedBoxes, 840);
+  assert.equal(kpis.openCount, 4);
+  assert.equal(kpis.openBoxes, 924);
+  assert.equal(kpis.openKg, 232);
+  assert.deepEqual(kpis.byStatus, { planned: 2, roasting: 0, packing: 2, roasted: 2 });
+});
+
+test('completing a batch immediately moves the KPIs and the open-batch summary', () => {
+  const completed = data.roastBatches.map((row) => (
+    row.id === 'KVR-2411-E' ? { ...row, status: 'roasted', statusLabel: 'Tamamlandı' } : row
+  ));
+  const kpis = batchKpis(completed);
+  assert.equal(kpis.completedCount, 3);
+  assert.equal(kpis.completedBoxes, 1050);
+  assert.equal(kpis.openCount, 3);
+  assert.equal(kpis.openBoxes, 714);
+  assert.equal(kpis.openKg, 179);
+  assert.equal(kpis.boxes, 1764, 'a status change never unplans the week boxes');
+  assert.equal(kpis.kg, 442, 'a status change never unplans the green coffee');
+
+  const reading = capacityUtilization(completed, { capacityKg: boxesToKg(data.roast.capacity) });
+  assert.equal(reading.percent, 84);
+  assert.equal(reading.band.key, 'near');
+
+  const impact = skippedImpact({
+    skipped: data.roast.skipped,
+    customers: data.customers,
+    batches: completed,
+    plans: data.plans,
+    activeSubscribers: data.snapshot.activeSubscribers
+  });
+  assert.deepEqual(impact.openBatches, { count: 3, boxes: 714, kg: 179 });
+});
+
+test('re-planning a completed batch reopens it everywhere', () => {
+  const replanned = data.roastBatches.map((row) => (
+    row.id === 'KVR-2411-A' ? { ...row, status: 'planned', statusLabel: 'Planlandı' } : row
+  ));
+  const kpis = batchKpis(replanned);
+  assert.equal(kpis.completedCount, 1);
+  assert.equal(kpis.completedBoxes, 460);
+  assert.equal(kpis.openCount, 5);
+  assert.equal(kpis.openBoxes, 1304);
+  assert.equal(kpis.openKg, 327);
+  assert.deepEqual(kpis.byStatus, { planned: 3, roasting: 0, packing: 2, roasted: 1 });
+});
+
+test('the live KPI projection ignores junk rows instead of returning NaN', () => {
+  const kpis = batchKpis([
+    null,
+    'not a batch',
+    { id: 'A', boxes: 10, kg: 2.5, status: 'roasted' },
+    { id: 'B', status: 'roasting' }
+  ]);
+  assert.equal(kpis.count, 2);
+  assert.equal(kpis.boxes, 10);
+  assert.equal(kpis.kg, 2.5);
+  assert.equal(kpis.completedCount, 1);
+  assert.equal(kpis.completedBoxes, 10);
+  assert.equal(kpis.openCount, 1);
+  assert.equal(kpis.openBoxes, 0);
+  assert.equal(kpis.openKg, 0);
+  assert.deepEqual(kpis.byStatus, { planned: 0, roasting: 1, packing: 0, roasted: 1 });
+
+  assert.deepEqual(batchKpis(null), {
+    count: 0,
+    boxes: 0,
+    kg: 0,
+    byStatus: { planned: 0, roasting: 0, packing: 0, roasted: 0 },
+    completedCount: 0,
+    completedBoxes: 0,
+    openCount: 0,
+    openBoxes: 0,
+    openKg: 0
+  });
 });

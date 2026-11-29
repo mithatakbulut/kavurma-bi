@@ -26,3 +26,7 @@ export const canAddInterventionNote = (role) => canActRole(role);
 // Row selection and the bulk subscriber export are actor-only affordances:
 // the viewer role keeps the read-only list, with no checkboxes and no bulk bar.
 export const canBulkSelect = (role) => canActRole(role);
+
+// Batch status transitions and inline roast notes change the week's plan, so
+// the viewer role gets the read-only table with neither control rendered.
+export const canManageBatches = (role) => canActRole(role);
