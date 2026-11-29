@@ -15,6 +15,20 @@ export const SORT_OPTIONS = Object.freeze([
 
 export const CATEGORY_KEYS = Object.freeze(['all', 'teslimat', 'odeme', 'geri-kazanim']);
 
+/* The three queues a new action can target. `CATEGORY_KEYS` also carries the
+   "all" filter chip, which is not a creatable category. */
+export const CREATE_CATEGORIES = Object.freeze([
+  { key: 'teslimat', label: 'Teslimat' },
+  { key: 'odeme', label: 'Ödeme' },
+  { key: 'geri-kazanim', label: 'Geri kazanım' }
+]);
+
+const CATEGORY_LABEL = Object.fromEntries(CREATE_CATEGORIES.map((item) => [item.key, item.label]));
+
+export const categoryLabel = (key) => CATEGORY_LABEL[key] ?? '';
+
+export const NEW_ACTION_FIELDS = Object.freeze(['customerId', 'category', 'due', 'note']);
+
 export const PRIORITY_BANDS = Object.freeze([
   { key: 'kritik', label: 'Kritik', min: 75, rank: 0 },
   { key: 'yuksek', label: 'Yüksek', min: 55, rank: 1 },
@@ -101,13 +115,121 @@ export const summarizeActions = (actions) => {
 /* Resolving an action needs a real operations note: whitespace is collapsed
    so a note of spaces cannot pass, and short notes fail with a Turkish
    message the dialog can announce and attach to the field. */
-export const validateResolutionNote = (value) => {
+export const validateOperationsNote = (value, verb = 'çözümlemek') => {
   const note = String(value ?? '').replace(/\s+/g, ' ').trim();
   if (!note) {
-    return { ok: false, value: '', error: 'Aksiyonu çözümlemek için operasyon notu zorunlu.' };
+    return { ok: false, value: '', error: `Aksiyonu ${verb} için operasyon notu zorunlu.` };
   }
   if (note.length < NOTE_MIN) {
     return { ok: false, value: note, error: `Operasyon notu en az ${NOTE_MIN} karakter olmalı.` };
   }
   return { ok: true, value: note, error: '' };
+};
+
+export const validateResolutionNote = (value) => validateOperationsNote(value, 'çözümlemek');
+
+/* Dates travel through the URL, the CSV and the queue as YYYY-MM-DD strings.
+   Parsing in UTC keeps the day stable regardless of the reader's timezone and
+   rejects impossible dates such as 2026-02-30 instead of silently rolling
+   them into March. */
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+const parseIsoDate = (value) => {
+  const match = ISO_DATE.exec(String(value ?? ''));
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year
+    || date.getUTCMonth() !== month - 1
+    || date.getUTCDate() !== day
+  ) return null;
+  return date;
+};
+
+const toIsoDate = (date) => [
+  date.getUTCFullYear(),
+  String(date.getUTCMonth() + 1).padStart(2, '0'),
+  String(date.getUTCDate()).padStart(2, '0')
+].join('-');
+
+export const addDaysIso = (iso, days = 1) => {
+  const date = parseIsoDate(iso);
+  if (!date) return '';
+  date.setUTCDate(date.getUTCDate() + Number(days || 0));
+  return toIsoDate(date);
+};
+
+/* The form opens on the next day after the demo snapshot, which is the first
+   target date the seeded queue already uses. */
+export const defaultActionDue = (today) => {
+  const base = parseIsoDate(today) ? String(today) : toIsoDate(new Date());
+  return addDaysIso(base, 1);
+};
+
+const ACTION_ID = /^AK-(\d+)$/;
+
+/* Ids continue above the highest existing number, so creating actions in one
+   session is deterministic and never collides with the seeded queue. */
+export const nextActionId = (actions = []) => {
+  const highest = actions.reduce((max, action) => {
+    const match = ACTION_ID.exec(String(action?.id ?? ''));
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, 0);
+  return `AK-${highest + 1}`;
+};
+
+/* One validator drives the create dialog: it returns per-field Turkish
+   messages, the first field to focus, and the cleaned draft. */
+export const validateNewAction = (input = {}, { customerById } = {}) => {
+  const errors = {};
+  const customerId = String(input.customerId ?? '').trim();
+
+  if (!customerId) {
+    errors.customerId = 'Aksiyon için bir abone seçin.';
+  } else if (customerById && !lookupCustomer(customerById, customerId)) {
+    errors.customerId = 'Seçilen abone bulunamadı.';
+  }
+
+  if (!CREATE_CATEGORIES.some((item) => item.key === input.category)) {
+    errors.category = 'Aksiyon için bir kategori seçin.';
+  }
+
+  const due = String(input.due ?? '').trim();
+  if (!due) {
+    errors.due = 'Hedef tarih seçin.';
+  } else if (!parseIsoDate(due)) {
+    errors.due = 'Geçerli bir hedef tarih girin.';
+  }
+
+  const note = validateOperationsNote(input.note, 'oluşturmak');
+  if (!note.ok) errors.note = note.error;
+
+  const ok = NEW_ACTION_FIELDS.every((field) => !errors[field]);
+  return {
+    ok,
+    errors,
+    firstInvalid: NEW_ACTION_FIELDS.find((field) => errors[field]) ?? null,
+    value: ok ? { customerId, category: input.category, due, note: note.value } : null
+  };
+};
+
+/* Builds the queue row for a validated draft: pending, unresolved, labelled
+   from the same table as the filter chips, and numbered after the newest id. */
+export const buildActionItem = (input = {}, actions = []) => {
+  const result = validateNewAction(input);
+  if (!result.ok) return null;
+  const { customerId, category, due, note } = result.value;
+  return {
+    id: nextActionId(actions),
+    customerId,
+    category,
+    categoryLabel: categoryLabel(category),
+    due,
+    status: 'pending',
+    resolution: '',
+    note
+  };
 };

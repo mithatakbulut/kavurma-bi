@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import data from '../data.js';
+import CreateActionDialog from '../components/CreateActionDialog.jsx';
 import { MessageButton, SubscriberOpen } from '../components/SubscriberActions.jsx';
 import { fmtDay, int } from '../lib/format.js';
 import {
@@ -39,10 +40,12 @@ const PriorityPill = ({ risk }) => {
 };
 
 export default function Actions() {
-  const { actions, openMessage, openDrawer, openAction } = useOutletContext();
+  const { actions, openMessage, openDrawer, openAction, createAction, canAct } = useOutletContext();
   const [category, setCategory] = useState('all');
   const [status, setStatus] = useState('all');
   const [sort, setSort] = useState('risk');
+  const [createOpen, setCreateOpen] = useState(false);
+  const createButtonRef = useRef(null);
 
   const counts = useMemo(() => categoryCounts(actions, status), [actions, status]);
   const scoped = useMemo(
@@ -72,6 +75,18 @@ export default function Actions() {
     openDrawer(customer.id, event.currentTarget.querySelector('.row-open'));
   };
 
+  // The "Yeni aksiyon" trigger also owns focus restoration: the dialog is
+  // unmounted on close, so the browser cannot return focus to it on its own.
+  const closeCreate = () => {
+    setCreateOpen(false);
+    requestAnimationFrame(() => createButtonRef.current?.focus());
+  };
+
+  const submitCreate = (draft) => {
+    const item = createAction(draft);
+    if (item) closeCreate();
+  };
+
   const actionButtons = (item, customer) => (
     <span className="row-actions">
       <button
@@ -97,6 +112,16 @@ export default function Actions() {
         </div>
         <div className="title-actions">
           <p className="stamp">{int.format(pendingTotal)} bekleyen aksiyon</p>
+          {canAct && (
+            <button
+              className="btn primary"
+              type="button"
+              ref={createButtonRef}
+              onClick={() => setCreateOpen(true)}
+            >
+              + Yeni aksiyon
+            </button>
+          )}
         </div>
       </div>
 
@@ -254,6 +279,15 @@ export default function Actions() {
             })}
           </div>
         </>
+      )}
+
+      {createOpen && (
+        <CreateActionDialog
+          subscribers={data.customers}
+          today={data.snapshot.date}
+          onClose={closeCreate}
+          onCreate={submitCreate}
+        />
       )}
     </section>
   );

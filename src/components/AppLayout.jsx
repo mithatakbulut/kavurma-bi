@@ -4,6 +4,7 @@ import data from '../data.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { DRAWER_PARAM, readDrawerParam, withoutDrawerParam, withDrawerParam } from '../lib/drawerQuery.js';
+import { buildActionItem } from '../lib/actionQueue.js';
 import { downloadCsv, initials } from '../lib/format.js';
 import { canAddInterventionNote } from '../lib/roles.js';
 import { normalizeQuery } from '../lib/searchNav.js';
@@ -307,6 +308,17 @@ export default function AppLayout() {
     showToast('Aksiyon çözüldü olarak kaydedildi.');
   };
 
+  // New actions are validated by the dialog and built here, against the queue
+  // this layout owns, so the id always follows the highest existing number.
+  const createAction = (draft) => {
+    if (!canAct) return null;
+    const item = buildActionItem(draft, actions);
+    if (!item) return null;
+    setActions((rows) => [item, ...rows]);
+    showToast('Yeni aksiyon kuyruğa eklendi.');
+    return item;
+  };
+
   const reopenAction = (note) => {
     setActions((rows) => rows.map((item) => (
       item.id === actionId ? { ...item, status: 'pending', resolution: '', note } : item
@@ -441,7 +453,7 @@ export default function AppLayout() {
           </header>
 
           <main className="sheet" id="main">
-            <Outlet context={{ actions, openMessage, openDrawer, openAction, canAct }} />
+            <Outlet context={{ actions, openMessage, openDrawer, openAction, createAction, canAct }} />
           </main>
         </div>
       </div>
