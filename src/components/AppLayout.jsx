@@ -3,7 +3,10 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import data from '../data.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
+import { DRAWER_PARAM, readDrawerParam, withoutDrawerParam, withDrawerParam } from '../lib/drawerQuery.js';
 import { downloadCsv, initials } from '../lib/format.js';
+import { canAddInterventionNote } from '../lib/roles.js';
+import { buildInterventionIndex, createInterventionNote } from '../lib/subscriberRisk.js';
 import BrandMark from './BrandMark.jsx';
 import MessageDialog from './MessageDialog.jsx';
 import SubscriberDrawer from './SubscriberDrawer.jsx';
@@ -78,8 +81,9 @@ export default function AppLayout() {
   const navigate = useNavigate();
 
   const [actions, setActions] = useState(() => data.actions.map((item) => ({ ...item })));
+  const [interventions, setInterventions] = useState(buildInterventionIndex);
   const [messageId, setMessageId] = useState(null);
-  const [drawerId, setDrawerId] = useState(null);
+  const [storedDrawerId, setStoredDrawerId] = useState(null);
   const [actionId, setActionId] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -87,13 +91,35 @@ export default function AppLayout() {
   const sidebarRef = useRef(null);
   const menuToggleRef = useRef(null);
   const menuCloseRef = useRef(null);
+  const noteSeq = useRef(0);
 
   const pathKey = location.pathname.replace(/\/+$/, '') || '/';
   const meta = PAGE_META[pathKey] || PAGE_META['/genel-bakis'];
+  const isSubscribers = pathKey === '/aboneler';
+
+  // /aboneler owns the drawer in the URL; every other route keeps it in memory.
+  const drawerId = isSubscribers ? readDrawerParam(location.search) : storedDrawerId;
 
   useEffect(() => {
     document.title = meta.title;
   }, [meta.title]);
+
+  // Entering the subscriber list clears a drawer opened from another route; the
+  // list's own URL is the only source of truth there.
+  useEffect(() => {
+    if (isSubscribers) setStoredDrawerId(null);
+  }, [isSubscribers]);
+
+  // Unknown ?drawer= values are removed without blocking the rest of the query
+  // string, so a stale deep link lands on a clean subscriber list.
+  useEffect(() => {
+    if (!isSubscribers) return;
+    const params = new URLSearchParams(location.search);
+    if (params.has(DRAWER_PARAM) && !readDrawerParam(params)) {
+      const next = withoutDrawerParam(params);
+      navigate({ pathname: location.pathname, search: next.toString() }, { replace: true });
+    }
+  }, [isSubscribers, location.pathname, location.search, navigate]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -189,7 +215,12 @@ export default function AppLayout() {
 
   const openDrawer = (id, returnTo) => {
     if (!messageId && !drawerId && !actionId) rememberReturn(returnTo);
-    setDrawerId(id);
+    if (isSubscribers) {
+      const next = withDrawerParam(location.search, id);
+      navigate({ pathname: location.pathname, search: next.toString() });
+    } else {
+      setStoredDrawerId(id);
+    }
   };
 
   const openAction = (id, returnTo) => {
@@ -202,8 +233,20 @@ export default function AppLayout() {
     restoreReturn();
   };
 
+  const dismissDrawer = () => {
+    if (isSubscribers) {
+      const params = new URLSearchParams(location.search);
+      if (params.has(DRAWER_PARAM)) {
+        const next = withoutDrawerParam(params);
+        navigate({ pathname: location.pathname, search: next.toString() }, { replace: true });
+      }
+    } else {
+      setStoredDrawerId(null);
+    }
+  };
+
   const closeDrawer = () => {
-    setDrawerId(null);
+    dismissDrawer();
     restoreReturn();
   };
 
@@ -213,8 +256,27 @@ export default function AppLayout() {
   };
 
   const handleDrawerMessage = (id) => {
-    setDrawerId(null);
+    dismissDrawer();
     openMessage(id);
+  };
+
+  const addInterventionNote = (customerId, text) => {
+    if (!canAddInterventionNote(session.role)) return false;
+    noteSeq.current += 1;
+    const note = createInterventionNote({
+      text,
+      author: session.name,
+      role: session.role,
+      at: new Date().toISOString(),
+      id: `note-${Date.now()}-${noteSeq.current}`
+    });
+    if (!note) return false;
+    setInterventions((current) => ({
+      ...current,
+      [customerId]: [note, ...(current[customerId] || [])]
+    }));
+    showToast('Hızlı müdahale notu eklendi.');
+    return true;
   };
 
   const handleActionMessage = (id) => {
@@ -246,7 +308,7 @@ export default function AppLayout() {
 
   const handleSignOut = () => {
     setMessageId(null);
-    setDrawerId(null);
+    setStoredDrawerId(null);
     setActionId(null);
     setMenuOpen(false);
     signOut();
@@ -370,8 +432,12 @@ export default function AppLayout() {
 
       {drawerCustomer && (
         <SubscriberDrawer
+          key={drawerCustomer.id}
           customer={drawerCustomer}
           canAct={canAct}
+          canNote={canAddInterventionNote(session.role)}
+          notes={interventions[drawerCustomer.id] || []}
+          onAddNote={addInterventionNote}
           onClose={closeDrawer}
           onMessage={handleDrawerMessage}
         />

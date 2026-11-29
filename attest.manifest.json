@@ -57,7 +57,7 @@
     {
       "id": "subscribers",
       "path": "/aboneler",
-      "description": "Full subscriber list with name, ID, plan, tenure, last box date, signal and risk score. Supports text search, all/risky/healthy filters, sorting, and opening a per-subscriber message draft.",
+      "description": "Full subscriber list with name, ID, plan, tenure, last box date, signal and risk score. Supports text search, all/risky/healthy filters, sorting, a URL-addressable subscriber drawer, and a per-subscriber risk and intervention tab.",
       "feature": "subscriber-management",
       "roles": [
         "admin",
@@ -70,16 +70,23 @@
         "src/views/Subscribers.jsx",
         "src/components/SubscriberDrawer.jsx",
         "src/components/MessageDialog.jsx",
+        "src/lib/drawerQuery.js",
+        "src/lib/subscriberRisk.js",
+        "src/lib/roles.js",
         "src/data.js"
       ],
       "notes": [
         "Protected route: without a session, /aboneler redirects to /giris.",
-        "Supported query parameters: filter=all|risk|healthy and q=<search text>; invalid filter values are removed and fall back to all.",
+        "Supported query parameters: filter=all|risk|healthy, q=<search text> and drawer=<subscriberID>; invalid filter values are removed and fall back to all.",
         "Filter and search live in the URL query string, so deep links and reloads keep the same list state. Sort order is UI state only and is not stored in the URL.",
+        "Opening the subscriber drawer from /aboneler writes drawer=<subscriberID> into the query string without dropping filter or q. Closing it (close button, backdrop or Escape) removes only drawer, so the current filter and search stay in place.",
+        "Deep-linking or reloading /aboneler?drawer=KV-1042 opens that drawer automatically. IDs are matched case-insensitively against the bundled subscribers; an unknown or malformed drawer value is removed with a history replacement and the list still renders.",
+        "The drawer is a <dialog> overlay with two tabs: Özet (risk score, plan, tenure, last box, signal, e-mail copy) and Risk & Müdahale (risk score breakdown, signal rationale and intervention log). The tabs expose role=tablist, role=tab, role=tabpanel, aria-selected, roving tabindex and Arrow/Home/End key handling; Escape closes the dialog.",
+        "The Risk & Müdahale breakdown decomposes the displayed risk score into signal (55%), delivery freshness (25%), tenure (12%) and engagement (8%) points that always add up to the score. The rationale repeats the signal, last-box age and the 35 point risk boundary.",
+        "admin and operations can submit a Hızlı Müdahale Notu (max 280 characters) that prepends an in-memory entry to that subscriber's intervention log; the log resets on reload. The viewer role sees the same read-only log but the note form, its message action and the drawer message button are hidden.",
         "A subscriber is classified as risky when the risk score is 35 or higher.",
         "Search matches name, subscriber ID, plan and signal, using Turkish-aware case and diacritic folding.",
-        "Message drafting opens a <dialog> overlay; it is not a separate route.",
-        "The viewer role can search, filter, sort and open the read-only subscriber drawer, but the message action and its drawer button are hidden."
+        "Message drafting opens a <dialog> overlay; it is not a separate route."
       ]
     },
     {

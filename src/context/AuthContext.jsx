@@ -1,13 +1,8 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import data from '../data.js';
+import { canActRole, ROLE_VIEWS } from '../lib/roles.js';
 
-export const ROLE_VIEWS = {
-  admin: ['overview', 'subscribers', 'actions', 'batches'],
-  operations: ['overview', 'subscribers', 'actions', 'batches'],
-  viewer: ['overview', 'subscribers', 'batches']
-};
-
-export const ACTOR_ROLES = ['admin', 'operations'];
+export { ACTOR_ROLES, ROLE_VIEWS } from '../lib/roles.js';
 export const SESSION_KEY = data.auth.sessionKey;
 
 const AuthContext = createContext(null);
@@ -60,7 +55,7 @@ export function AuthProvider({ children }) {
     session,
     signIn,
     signOut,
-    canAct: Boolean(session) && ACTOR_ROLES.includes(session.role),
+    canAct: Boolean(session) && canActRole(session.role),
     canView: (view) => Boolean(session) && ROLE_VIEWS[session.role].includes(view)
   }), [session, signIn, signOut]);
 
