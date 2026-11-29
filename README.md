@@ -64,6 +64,7 @@ Giriş kartındaki bir demo hesabına tıklamak e-posta ve şifre alanlarını d
 | Genel bakış | ✓ | ✓ | ✓ |
 | Aboneler, arama/filtre/sıralama | ✓ | ✓ | ✓ |
 | Abone detayı | ✓ | ✓ | ✓ (salt okunur) |
+| Abonelerde toplu seçim ve seçili CSV | ✓ | ✓ | — |
 | Aksiyonlar görünümü | ✓ | ✓ | — |
 | CSV indir | ✓ | ✓ | — |
 | Mesaj taslağı | ✓ | ✓ | — |
@@ -75,7 +76,7 @@ Davranış:
 - Aynı sekmede sayfa yenilenirse oturum korunur; yeni tarayıcı oturumu kapalı başlar.
 - Kenar çubuğundaki **Çıkış yap** düğmesi kaydı siler ve `/giris` adresine döner.
 - Oturum yokken `/giris` dışındaki bütün adresler `/giris`'e yönlenir. Girişten sonra kullanıcı ilk istediği korumalı adrese geri döner.
-- Kenar çubuğundaki kullanıcı kartı oturum açan kişinin adını ve unvanını gösterir; `viewer` için Aksiyonlar bağlantısı, CSV, mesaj ve aksiyon düğmeleri gizlenir.
+- Kenar çubuğundaki kullanıcı kartı oturum açan kişinin adını ve unvanını gösterir; `viewer` için Aksiyonlar bağlantısı, CSV, toplu seçim onay kutuları ve toplu işlem çubuğu, mesaj ve aksiyon düğmeleri gizlenir.
 
 ## Neler var
 
@@ -86,6 +87,7 @@ Davranış:
 - **Kavurma planı** — bu haftanın kutu/kapasite oranı, atlayan abone sayısı ve bir sonraki kavurma.
 - **Riskli aboneler** — risk skoruna göre sıralı liste. Her satırdaki **Mesaj** düğmesi, müşteriye özel bir taslak açar; taslağı düzenleyip panoya kopyalayabilir veya e-posta uygulamasında açabilirsin.
 - **Aboneler** — 24 kişilik tam liste; arama, Tümü/Riskli/Sağlıklı filtresi ve sıralama. Mobilde tablo, tüm alanları koruyan iki satırlı kartlara dönüşür.
+- **Toplu seçim** — `admin` ve `operations` rolleri satır onay kutularıyla abone seçebilir; başlıktaki **Tümünü seç** yalnızca o an filtrelenmiş listeyi kapsar. Seçim varken canlı bir çubuk seçili abone sayısını ve aylık plan değerini gösterir, seçilenleri UTF-8 BOM'lu RFC 4180 CSV olarak indirir (abone no, ad, plan, risk skoru, sinyal) ve seçimi temizler. `viewer` rolünde onay kutuları ve çubuk hiç görünmez.
 - **Abone detayı** — bir aboneye (tablo satırı, kart veya riskli abone satırı) tıklayınca sağdan detay çekmecesi açılır: risk skoru ve durumu, plan, üyelik süresi, son kutu, sinyal ve e-posta. Çekmeceden e-posta kopyalanabilir veya kişiye özel mesaj taslağı açılabilir.
 - **Aksiyonlar** — teslimat, ödeme ve geri kazanım kuyruğu; kategori/durum filtresi, telafi veya çözüm kaydı, çözüldü/yeniden aç ve mesaj taslağına geçiş. Yalnızca `admin` ve `operations` rolleri görür.
 - **Kavurma partileri** — haftalık parti listesi, menşe, kavrum seviyesi, kutu/kg, durum ve not; durum filtresi. Üstteki **Kapasite Kullanımı & Uyarı Eşiği** paneli partilerin çekirdek kilosunu (442 kg) haftalık 2.100 kutuluk kapasiteyle (525 kg) karşılaştırır, yüzdeyi ve durumu (Normal / Eşik Yakın / Kapasite Aşımı) gösterir, %80 eşiğini çubuk üzerinde işaretler. **Atlanan Abone Etkisi** bölümü varsayılan olarak kapalıdır; açıldığında atlanan abone sayısını, ertelenen çekirdeği ve aylık plan değerini, ayrıca risk skoru 35 ve üzeri aboneleri listeler. Her satır `/aboneler?drawer=<abone no>&filter=risk` bağlantısıyla aboneyi riskli filtrede ve çekmecesi açık şekilde açar.
@@ -115,6 +117,7 @@ src/data.js                demo verisi, demo hesapları ve tutarlılık kontroll
 src/lib/charts.js          bağımlılıksız SVG grafik yardımcıları
 src/lib/flowStats.js       haftalık net, churn ve dönem özeti hesapları
 src/lib/format.js          sayı/tarih biçimleri, risk seviyesi, CSV, pano kopyalama
+src/lib/subscriberCsv.js   toplu seçim, aylık değer özeti ve RFC 4180 CSV üretimi
 src/context/               oturum/rol ve toast sağlayıcıları
 src/components/            kabuk, korumalı rota kapıları, diyaloglar, grafik
 src/views/                 Giriş, Genel bakış, Aboneler, Aksiyonlar, Partiler

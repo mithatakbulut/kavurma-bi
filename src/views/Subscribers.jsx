@@ -3,8 +3,19 @@ import { useOutletContext, useSearchParams } from 'react-router-dom';
 import data from '../data.js';
 import { MessageButton, SubscriberOpen } from '../components/SubscriberActions.jsx';
 import SubscriberSearch from '../components/SubscriberSearch.jsx';
-import { fmtDay, int, RISK_FLOOR } from '../lib/format.js';
+import { useAuth } from '../context/AuthContext.jsx';
+import { useToast } from '../context/ToastContext.jsx';
+import { fmtDay, int, money, RISK_FLOOR } from '../lib/format.js';
+import { canBulkSelect } from '../lib/roles.js';
 import { matchesQuery, normalizeQuery } from '../lib/searchNav.js';
+import {
+  buildSubscriberCsv,
+  pruneSelection,
+  selectionSummary,
+  setAllSelected,
+  subscriberCsvFileName,
+  toggleSelection
+} from '../lib/subscriberCsv.js';
 
 const SORTERS = {
   name: (a, b) => a.name.localeCompare(b.name, 'tr'),
@@ -20,12 +31,20 @@ const FILTERS = ['all', 'risk', 'healthy'];
 const riskCustomers = data.customers.filter((customer) => customer.risk >= RISK_FLOOR);
 const healthyCustomers = data.customers.filter((customer) => customer.risk < RISK_FLOOR);
 
+// The bulk summary shows what the selected rows are worth each month.
+const PLAN_PRICE = Object.fromEntries(data.plans.map((plan) => [plan.name, plan.price]));
+
 export default function Subscribers() {
   const { canAct, openMessage, openDrawer } = useOutletContext();
+  const { session } = useAuth();
+  const showToast = useToast();
+  const canSelect = canBulkSelect(session.role);
   const [searchParams, setSearchParams] = useSearchParams();
   const [sort, setSort] = useState('risk');
   const [dir, setDir] = useState('desc');
+  const [selected, setSelected] = useState(() => new Set());
   const searchRef = useRef(null);
+  const selectAllRef = useRef(null);
 
   const rawFilter = searchParams.get('filter');
   const filter = FILTERS.includes(rawFilter) ? rawFilter : 'all';
@@ -53,6 +72,69 @@ export default function Subscribers() {
     all: data.customers.length,
     risk: riskCustomers.length,
     healthy: healthyCustomers.length
+  };
+
+  // Selection is scoped to the filtered list: leaving a filter drops the rows
+  // that are no longer visible, so the bar never counts hidden subscribers.
+  const selectedRows = useMemo(
+    () => rows.filter((customer) => selected.has(customer.id)),
+    [rows, selected]
+  );
+  const selectedCount = selectedRows.length;
+  const allVisibleSelected = rows.length > 0 && selectedCount === rows.length;
+  const someVisibleSelected = selectedCount > 0 && !allVisibleSelected;
+  const summary = useMemo(
+    () => selectionSummary(rows, selected, PLAN_PRICE),
+    [rows, selected]
+  );
+
+  useEffect(() => {
+    if (!canSelect) return;
+    setSelected((current) => {
+      if (!current.size) return current;
+      const next = pruneSelection(current, rows.map((customer) => customer.id));
+      return next.size === current.size ? current : next;
+    });
+  }, [canSelect, rows]);
+
+  useEffect(() => {
+    if (selectAllRef.current) selectAllRef.current.indeterminate = someVisibleSelected;
+  }, [someVisibleSelected]);
+
+  const toggleRow = (id) => {
+    setSelected((current) => toggleSelection(current, id));
+  };
+
+  const toggleAllVisible = () => {
+    setSelected((current) => setAllSelected(
+      current,
+      rows.map((customer) => customer.id),
+      !allVisibleSelected
+    ));
+  };
+
+  const clearSelection = () => {
+    setSelected(new Set());
+    // The bar unmounts with the last selection; keep keyboard focus on the
+    // list's select-all control instead of dropping it to the document body.
+    requestAnimationFrame(() => {
+      const header = selectAllRef.current;
+      if (header && header.offsetParent !== null) header.focus();
+    });
+  };
+
+  const exportSelected = () => {
+    if (!selectedRows.length) return;
+    const blob = new Blob([buildSubscriberCsv(selectedRows)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = subscriberCsvFileName(data.snapshot.date);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`${int.format(selectedRows.length)} abone CSV olarak indirildi.`);
   };
 
   const setFilter = (next) => {
@@ -159,6 +241,24 @@ export default function Subscribers() {
 
       <p className="result-count" aria-live="polite">{int.format(rows.length)} abone</p>
 
+      {canSelect && selectedCount > 0 && (
+        <div className="bulk-bar" aria-live="polite">
+          <p className="bulk-summary">
+            <span>{int.format(selectedCount)} seçili</span>
+            <span className="bulk-sep" aria-hidden="true"> · </span>
+            <span className="bulk-value">{money(summary.monthlyTotal)}/ay</span>
+          </p>
+          <div className="bulk-actions">
+            <button className="btn primary" type="button" onClick={exportSelected}>
+              Seçilenleri CSV İndir
+            </button>
+            <button className="row-action" type="button" onClick={clearSelection}>
+              Seçimi Temizle
+            </button>
+          </div>
+        </div>
+      )}
+
       {rows.length === 0 ? (
         <div className="empty-state">
           <strong>Aramanla eşleşen abone yok.</strong>
@@ -170,6 +270,7 @@ export default function Subscribers() {
           <div className="table-wrap">
             <table className="subs-table">
               <colgroup>
+                {canSelect && <col style={{ width: '32px' }} />}
                 <col style={{ width: '30%' }} />
                 <col style={{ width: '11%' }} />
                 <col style={{ width: '8%' }} />
@@ -180,6 +281,19 @@ export default function Subscribers() {
               </colgroup>
               <thead>
                 <tr>
+                  {canSelect && (
+                    <th scope="col" className="select-cell">
+                      <label className="row-check" onClick={(event) => event.stopPropagation()}>
+                        <input
+                          ref={selectAllRef}
+                          type="checkbox"
+                          checked={allVisibleSelected}
+                          onChange={toggleAllVisible}
+                        />
+                        <span className="sr-only">Tümünü seç (görünen liste)</span>
+                      </label>
+                    </th>
+                  )}
                   {sortHeader('name', 'Abone')}
                   {sortHeader('plan', 'Plan')}
                   {sortHeader('months', 'Üyelik', 'n tenure-col')}
@@ -191,7 +305,23 @@ export default function Subscribers() {
               </thead>
               <tbody>
                 {rows.map((customer) => (
-                  <tr key={customer.id} onClick={(event) => openRow(event, customer)}>
+                  <tr
+                    key={customer.id}
+                    className={selected.has(customer.id) ? 'is-selected' : undefined}
+                    onClick={(event) => openRow(event, customer)}
+                  >
+                    {canSelect && (
+                      <td className="select-cell" onClick={(event) => event.stopPropagation()}>
+                        <label className="row-check">
+                          <input
+                            type="checkbox"
+                            checked={selected.has(customer.id)}
+                            onChange={() => toggleRow(customer.id)}
+                          />
+                          <span className="sr-only">{customer.name} abonesini seç</span>
+                        </label>
+                      </td>
+                    )}
                     <td className="name-cell">
                       <SubscriberOpen customer={customer} onOpen={openDrawer}>
                         <span className="name">{customer.name}</span>
@@ -214,8 +344,22 @@ export default function Subscribers() {
 
           <div className="subs-cards">
             {rows.map((customer) => (
-              <article className="sub-row" key={customer.id} onClick={(event) => openRow(event, customer)}>
+              <article
+                className={`sub-row${selected.has(customer.id) ? ' is-selected' : ''}`}
+                key={customer.id}
+                onClick={(event) => openRow(event, customer)}
+              >
                 <div className="sub-top">
+                  {canSelect && (
+                    <label className="row-check card-check" onClick={(event) => event.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={selected.has(customer.id)}
+                        onChange={() => toggleRow(customer.id)}
+                      />
+                      <span className="sr-only">{customer.name} abonesini seç</span>
+                    </label>
+                  )}
                   <SubscriberOpen customer={customer} onOpen={openDrawer}>
                     <span className="name">{customer.name}</span>
                     <span className="id">{customer.id}</span>
