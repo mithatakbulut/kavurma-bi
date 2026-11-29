@@ -4,11 +4,29 @@ import data from '../data.js';
 import FlowChart from '../components/FlowChart.jsx';
 import { MessageButton, SubscriberOpen } from '../components/SubscriberActions.jsx';
 import {
-  dateOf, dec1, fmtDay, fmtNextRoast, int, money, pct, signedInt, signedMoney
+  dateOf, dec1, fmtDay, fmtNextRoast, fold, int, money, pct, signedInt, signedMoney
 } from '../lib/format.js';
 import {
   findWeek, flowNote, formatChurn, keepWeekInWindow, netTone, summarizeFlow, weekRangeLabel, weeksWithStats
 } from '../lib/flowStats.js';
+import {
+  DEFAULT_SORT,
+  SORT_OPTIONS,
+  formatChannelPct,
+  sortChannels,
+  summarizeChannels,
+  tenureMonths
+} from '../lib/channelStats.js';
+
+const CHANNEL_METRICS = {
+  subscribers: { unit: 'abone', value: (channel) => int.format(channel.value) },
+  share: { unit: 'pay', value: (channel) => formatChannelPct(channel.share) },
+  churn: { unit: 'kayıp', value: (channel) => formatChannelPct(channel.churnRate) }
+};
+
+const channelDetailId = (label) => `channel-detail-${fold(label).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+
+const fmtTenure = (months) => (Number.isFinite(months) ? dec1.format(months) : '\u2014');
 
 export default function Overview() {
   const { canAct, openMessage, openDrawer } = useOutletContext();
@@ -16,6 +34,8 @@ export default function Overview() {
   const [period, setPeriod] = useState(8);
   const [mode, setMode] = useState('flow');
   const [selectedStart, setSelectedStart] = useState(null);
+  const [channelSort, setChannelSort] = useState(DEFAULT_SORT);
+  const [openChannel, setOpenChannel] = useState(null);
 
   const mrrDelta = snapshot.mrr - snapshot.priorMrr;
   const churnNow = Math.round(totals.churn * 1000) / 10;
@@ -35,10 +55,14 @@ export default function Overview() {
   const flowSummary = useMemo(() => summarizeFlow(windowWeeks), [windowWeeks]);
   const selected = findWeek(windowWeeks, selectedStart);
 
+  const channelRows = useMemo(() => sortChannels(data.channels, channelSort), [channelSort]);
+  const channelHealth = useMemo(() => summarizeChannels(data.channels), []);
+  const channelMax = channelRows.reduce((max, channel) => Math.max(max, channel.value), 0);
+  const channelMetric = CHANNEL_METRICS[channelSort] ?? CHANNEL_METRICS[DEFAULT_SORT];
+
   const planShares = data.plans.map((plan) => plan.subscribers / totals.totalSubs);
   const planColors = ['var(--accent)', 'var(--text)', 'var(--chart-muted)'];
   const roastPct = Math.round(totals.boxesPct * 100);
-  const channelMax = Math.max(...data.channels.map((channel) => channel.value));
 
   const handleRow = (event, customer) => {
     openDrawer(customer.id, event.currentTarget.querySelector('.row-open'));
@@ -55,9 +79,37 @@ export default function Overview() {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [selectedStart]);
 
+  // The channel inspector closes on Escape from anywhere, matching the chart
+  // above; the row's own handler takes precedence and restores focus first.
+  useEffect(() => {
+    if (!openChannel) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) setOpenChannel(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [openChannel]);
+
   const changePeriod = (size) => {
     setPeriod(size);
     setSelectedStart((current) => keepWeekInWindow(flowWeeks.slice(-size), current));
+  };
+
+  const toggleChannel = (label) => {
+    setOpenChannel((current) => (current === label ? null : label));
+  };
+
+  // Escape closes the open channel even when focus has moved into its detail
+  // panel; hand focus back to the row that owns it so the next Tab continues
+  // from there. preventDefault keeps the chart's own Escape handler quiet.
+  const handleChannelKey = (event, label) => {
+    if (event.key !== 'Escape' || openChannel !== label) return;
+    event.preventDefault();
+    const row = event.currentTarget.querySelector('.channel-row');
+    const focusInDetail = event.currentTarget.contains(document.activeElement)
+      && document.activeElement !== row;
+    setOpenChannel(null);
+    if (row && focusInDetail) row.focus();
   };
 
   return (
@@ -305,21 +357,91 @@ export default function Overview() {
           <div className="panel-head">
             <div>
               <h2 id="channels-title">Abone kaynağı</h2>
-              <p className="meta">Son 4 hafta</p>
+              <p className="meta">
+                Son 4 hafta · {int.format(totals.channelsTotal)} yeni abone
+              </p>
             </div>
           </div>
-          <div className="channel-list">
-            {data.channels.map((channel) => (
-              <div className="channel-row" key={channel.label}>
-                <div className="channel-line">
-                  <span className="channel-label">{channel.label}</span>
-                  <span className="channel-value">{int.format(channel.value)}</span>
-                </div>
-                <span className="channel-track" aria-hidden="true">
-                  <i style={{ width: `${(channel.value / channelMax * 100).toFixed(1)}%` }} />
-                </span>
-              </div>
+          <div className="segmented channel-sort" role="group" aria-label="Kanalları sırala">
+            {SORT_OPTIONS.map((option) => (
+              <button
+                key={option.key}
+                type="button"
+                aria-pressed={channelSort === option.key}
+                onClick={() => setChannelSort(option.key)}
+              >
+                {option.label}
+              </button>
             ))}
+          </div>
+          <div className="channel-list">
+            {channelRows.map((channel) => {
+              const open = openChannel === channel.label;
+              const detailId = channelDetailId(channel.label);
+              return (
+                <div
+                  className={open ? 'channel-item is-open' : 'channel-item'}
+                  key={channel.label}
+                  onKeyDown={(event) => handleChannelKey(event, channel.label)}
+                >
+                  <button
+                    type="button"
+                    className="channel-row"
+                    aria-expanded={open}
+                    aria-controls={detailId}
+                    onClick={() => toggleChannel(channel.label)}
+                  >
+                    <span className="channel-line">
+                      <span className="channel-label">{channel.label}</span>
+                      <span className="channel-metric">
+                        <span className="channel-value">
+                          {channelMetric.value(channel)}
+                          <span className="sr-only"> {channelMetric.unit}</span>
+                        </span>
+                        <span className="channel-toggle" aria-hidden="true" />
+                      </span>
+                    </span>
+                    <span className="channel-track" aria-hidden="true">
+                      <i style={{ width: `${(channelMax > 0 ? channel.value / channelMax * 100 : 0).toFixed(1)}%` }} />
+                    </span>
+                  </button>
+                  <div className="channel-detail" id={detailId} hidden={!open}>
+                    <p className="channel-detail-stats">
+                      <span className="channel-stat">
+                        <span className="channel-stat-value">{formatChannelPct(channel.share)}</span>
+                        {' '}pay
+                      </span>
+                      <span className="sep" aria-hidden="true">·</span>
+                      <span className="channel-stat">
+                        <span className="channel-stat-value">{formatChannelPct(channel.churnRate)}</span>
+                        {' '}kayıp
+                      </span>
+                    </p>
+                    <p className="channel-detail-note">
+                      {int.format(channel.lost)} abone kaybı bekleniyor · ort.{' '}
+                      {fmtTenure(tenureMonths(channel.churnRate))} ay elde tutma
+                    </p>
+                    <Link className="panel-link channel-detail-link" to="/aboneler?filter=risk">
+                      Riskli aboneleri incele
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="channel-health">
+            <p>
+              Elde tutma <strong>{formatChannelPct(channelHealth.retentionRate)}</strong>{' '}
+              <span className="sep" aria-hidden="true">·</span>{' '}
+              ort. <strong>{fmtTenure(channelHealth.averageTenureMonths)} ay</strong>
+            </p>
+            {channelHealth.focus ? (
+              <p>
+                Öncelik <strong>{channelHealth.focus.label}</strong>{' '}
+                <span className="sep" aria-hidden="true">·</span>{' '}
+                {formatChannelPct(channelHealth.focus.churnRate)} kayıp
+              </p>
+            ) : null}
           </div>
         </section>
       </div>
