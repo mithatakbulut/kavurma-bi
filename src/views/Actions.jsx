@@ -1,8 +1,15 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import data from '../data.js';
 import { MessageButton, SubscriberOpen } from '../components/SubscriberActions.jsx';
 import { fmtDay, int } from '../lib/format.js';
+import {
+  SORT_OPTIONS,
+  categoryCounts,
+  priorityOf,
+  sortActions,
+  summarizeActions
+} from '../lib/actionQueue.js';
 
 const CATEGORIES = [
   { key: 'all', label: 'Tümü' },
@@ -15,28 +22,46 @@ const customerById = new Map(data.customers.map((customer) => [customer.id, cust
 
 const StatusPill = ({ status }) => (
   status === 'resolved'
-    ? <span className="pill positive">Çözüldü</span>
+    ? <span className="pill positive">Çözümlendi</span>
     : <span className="pill neutral">Bekliyor</span>
 );
+
+const PriorityPill = ({ risk }) => {
+  const band = priorityOf(risk);
+  return (
+    <span
+      className={`pill priority prio-${band.key}`}
+      title={`Risk skoru ${int.format(Number(risk) || 0)} · ${band.label} öncelik`}
+    >
+      {band.label}
+    </span>
+  );
+};
 
 export default function Actions() {
   const { actions, openMessage, openDrawer, openAction } = useOutletContext();
   const [category, setCategory] = useState('all');
   const [status, setStatus] = useState('all');
+  const [sort, setSort] = useState('risk');
 
-  const rows = actions.filter((item) => {
-    if (category !== 'all' && item.category !== category) return false;
-    if (status !== 'all' && item.status !== status) return false;
-    return true;
-  });
-
-  const counts = {
-    all: actions.length,
-    teslimat: actions.filter((item) => item.category === 'teslimat').length,
-    odeme: actions.filter((item) => item.category === 'odeme').length,
-    'geri-kazanim': actions.filter((item) => item.category === 'geri-kazanim').length
-  };
-  const pendingTotal = actions.filter((item) => item.status === 'pending').length;
+  const counts = useMemo(() => categoryCounts(actions, status), [actions, status]);
+  const scoped = useMemo(
+    () => (category === 'all' ? actions : actions.filter((item) => item.category === category)),
+    [actions, category]
+  );
+  const summary = useMemo(() => summarizeActions(scoped), [scoped]);
+  const rows = useMemo(() => sortActions(
+    scoped.filter((item) => status === 'all' || item.status === status),
+    { sort, customerById }
+  ), [scoped, status, sort]);
+  const pendingTotal = useMemo(
+    () => summarizeActions(actions).pending,
+    [actions]
+  );
+  const sortLabel = (SORT_OPTIONS.find((option) => option.key === sort) || SORT_OPTIONS[0]).label;
+  const activeCategory = CATEGORIES.find((item) => item.key === category) || CATEGORIES[0];
+  const categoryLabel = category === 'all' ? 'Tüm kategoriler' : activeCategory.label;
+  const resolvedShare = Math.round(summary.resolvedShare * 100);
 
   const clearFilters = () => {
     setCategory('all');
@@ -90,6 +115,17 @@ export default function Actions() {
           ))}
         </div>
         <span className="spacer" />
+        <label className="sr-only" htmlFor="action-sort">Sıralama</label>
+        <select
+          className="select"
+          id="action-sort"
+          value={sort}
+          onChange={(event) => setSort(event.target.value)}
+        >
+          {SORT_OPTIONS.map((option) => (
+            <option key={option.key} value={option.key}>{option.label}</option>
+          ))}
+        </select>
         <label className="sr-only" htmlFor="action-status">Durum filtresi</label>
         <select
           className="select"
@@ -98,12 +134,37 @@ export default function Actions() {
           onChange={(event) => setStatus(event.target.value)}
         >
           <option value="all">Tüm durumlar</option>
-          <option value="pending">Bekleyenler</option>
-          <option value="resolved">Çözülenler</option>
+          <option value="pending">Bekleyen</option>
+          <option value="resolved">Çözümlendi</option>
         </select>
       </div>
 
-      <p className="result-count" aria-live="polite">{int.format(rows.length)} aksiyon</p>
+      <div className="action-summary" role="group" aria-label={`${categoryLabel} özeti`}>
+        <span className="action-summary-label">{categoryLabel}</span>
+        <p className="action-summary-counts" aria-live="polite">
+          <span className="action-summary-stat">
+            <strong>{int.format(summary.pending)}</strong> bekleyen
+          </span>
+          <span className="action-summary-stat resolved">
+            <strong>{int.format(summary.resolved)}</strong> çözümlendi
+          </span>
+        </p>
+        <span
+          className="action-summary-track"
+          role="progressbar"
+          aria-label="Çözümlenen aksiyon oranı"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={resolvedShare}
+          aria-valuetext={`${int.format(summary.resolved)} / ${int.format(summary.total)} çözümlendi`}
+        >
+          <span className="action-summary-fill" style={{ width: `${resolvedShare}%` }} />
+        </span>
+      </div>
+
+      <p className="result-count" aria-live="polite">
+        {int.format(rows.length)} aksiyon · {sortLabel}
+      </p>
 
       {rows.length === 0 ? (
         <div className="empty-state">
@@ -116,18 +177,20 @@ export default function Actions() {
           <div className="table-wrap">
             <table className="subs-table actions-table">
               <colgroup>
-                <col style={{ width: '24%' }} />
-                <col style={{ width: '13%' }} />
-                <col />
+                <col style={{ width: '22%' }} />
                 <col style={{ width: '12%' }} />
-                <col style={{ width: '11%' }} />
-                <col style={{ width: '16%' }} />
+                <col />
+                <col style={{ width: '10%' }} />
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '10%' }} />
+                <col style={{ width: '15%' }} />
               </colgroup>
               <thead>
                 <tr>
                   <th scope="col">Abone</th>
                   <th scope="col">Kategori</th>
                   <th scope="col">Sinyal / Çözüm</th>
+                  <th scope="col">Öncelik</th>
                   <th scope="col">Durum</th>
                   <th scope="col" className="n">Hedef</th>
                   <th scope="col"><span className="sr-only">İşlem</span></th>
@@ -154,6 +217,7 @@ export default function Actions() {
                           </span>
                         )}
                       </td>
+                      <td><PriorityPill risk={customer.risk} /></td>
                       <td><StatusPill status={item.status} /></td>
                       <td className="n">{fmtDay(item.due)}</td>
                       <td className="action-cell">{actionButtons(item, customer)}</td>
@@ -175,7 +239,10 @@ export default function Actions() {
                       <span className="name">{customer.name}</span>
                       <span className="id">{item.id} · {item.categoryLabel}</span>
                     </SubscriberOpen>
-                    <StatusPill status={item.status} />
+                    <span className="sub-pills">
+                      <PriorityPill risk={customer.risk} />
+                      <StatusPill status={item.status} />
+                    </span>
                   </div>
                   <p className="sub-meta">{customer.plan} · hedef {fmtDay(item.due)}</p>
                   <div className="sub-bottom">
