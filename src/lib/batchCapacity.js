@@ -40,7 +40,7 @@ export const boxesToKg = (boxes) => (isCount(boxes) ? boxes * GREEN_KG_PER_BOX :
 // are skipped instead of poisoning the sums with NaN.
 export function summarizeBatches(batches) {
   const list = Array.isArray(batches) ? batches : [];
-  const byStatus = { roasted: 0, packing: 0, planned: 0 };
+  const byStatus = { planned: 0, roasting: 0, packing: 0, roasted: 0 };
   let count = 0;
   let boxes = 0;
   let kg = 0;
@@ -52,6 +52,28 @@ export function summarizeBatches(batches) {
     if (isCount(byStatus[row.status])) byStatus[row.status] += 1;
   }
   return { count, boxes, kg, byStatus };
+}
+
+/* The live KPI strip for /partiler. Every figure the page prints above the
+   table comes from the same in-memory rows the operator mutates, so completing
+   a batch moves "Tamamlanan parti" and the open-batch summary in one render
+   instead of leaving the module-scope snapshot behind. */
+export function batchKpis(batches) {
+  const rows = (Array.isArray(batches) ? batches : []).filter((row) => row && typeof row === 'object');
+  const totals = summarizeBatches(rows);
+  const completed = summarizeBatches(rows.filter((row) => row.status === 'roasted'));
+  const open = summarizeBatches(rows.filter((row) => row.status !== 'roasted'));
+  return {
+    count: totals.count,
+    boxes: totals.boxes,
+    kg: totals.kg,
+    byStatus: totals.byStatus,
+    completedCount: completed.count,
+    completedBoxes: completed.boxes,
+    openCount: open.count,
+    openBoxes: open.boxes,
+    openKg: round1(open.kg)
+  };
 }
 
 export const CAPACITY_BANDS = {

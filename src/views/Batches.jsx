@@ -3,39 +3,37 @@ import { Link } from 'react-router-dom';
 import data from '../data.js';
 import {
   CAPACITY_ALERT_RATIO,
+  batchKpis,
   boxesToKg,
   capacityUtilization,
   skippedImpact
 } from '../lib/batchCapacity.js';
+import {
+  BATCH_NOTE_MAX,
+  BATCH_STATUS_ORDER,
+  batchStatusLabel,
+  batchTransition,
+  canTransitionBatch,
+  nextBatchStatus
+} from '../lib/batchStatus.js';
+import { useAuth } from '../context/AuthContext.jsx';
+import { useToast } from '../context/ToastContext.jsx';
 import { dateOf, fmtDay, fmtWeight, int, money, pct, RISK_FLOOR } from '../lib/format.js';
+import { canManageBatches } from '../lib/roles.js';
 
 const DASH = '\u2014';
 
 const STATUSES = [
   { key: 'all', label: 'Tümü' },
-  { key: 'roasted', label: 'Kavruldu' },
-  { key: 'packing', label: 'Paketlemede' },
-  { key: 'planned', label: 'Planlandı' }
+  ...BATCH_STATUS_ORDER.map((key) => ({ key, label: batchStatusLabel(key) }))
 ];
 
-// The page is a snapshot, so the capacity and impact readings are derived once
-// at module scope: the badge, the bar and the retention list stay in step.
-const batchRows = data.roastBatches;
 const capacityKg = boxesToKg(data.roast.capacity);
-const utilization = capacityUtilization(batchRows, {
-  capacityKg,
-  alertRatio: CAPACITY_ALERT_RATIO
-});
-const impact = skippedImpact({
-  skipped: data.roast.skipped,
-  customers: data.customers,
-  batches: batchRows,
-  plans: data.plans,
-  activeSubscribers: data.snapshot.activeSubscribers
-});
 
 const StatusBadge = ({ status, label }) => {
-  const tone = status === 'roasted' ? 'ok' : status === 'packing' ? 'warn' : 'muted';
+  const tone = status === 'roasted'
+    ? 'ok'
+    : status === 'roasting' || status === 'packing' ? 'warn' : 'muted';
   return <span className={`badge ${tone}`}>{label}</span>;
 };
 
@@ -54,24 +52,124 @@ const capacityNote = (reading) => {
   return `${fmtWeight(reading.remainingKg)} boş kapasite · uyarı eşiği %${reading.thresholdPercent} (${fmtWeight(reading.thresholdKg)}).`;
 };
 
+// Inline roaster note: the counter tracks the draft, the field caps it at
+// BATCH_NOTE_MAX, and the form stays in the row so the table does not jump.
+const BatchNoteEditor = ({ batchId, surface, value, error, onChange, onSave, onCancel }) => {
+  const fieldId = `batch-note-${surface}-${batchId}`;
+  const countId = `${fieldId}-count`;
+  const errorId = `${fieldId}-error`;
+  return (
+    <form
+      className="batch-note-edit"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave();
+      }}
+      noValidate
+    >
+      <label className="sr-only" htmlFor={fieldId}>{batchId} kavurma notu</label>
+      <textarea
+        id={fieldId}
+        rows="2"
+        maxLength={BATCH_NOTE_MAX}
+        value={value}
+        autoFocus
+        spellCheck="false"
+        aria-invalid={error ? 'true' : undefined}
+        aria-describedby={error ? errorId : countId}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {error && <p className="batch-note-error" id={errorId} role="alert">{error}</p>}
+      <div className="batch-note-foot">
+        <span className="batch-note-count" id={countId}>{int.format(value.length)}/{BATCH_NOTE_MAX}</span>
+        <span className="batch-note-buttons">
+          <button className="btn primary" type="submit">Kaydet</button>
+          <button className="btn" type="button" onClick={onCancel}>İptal</button>
+        </span>
+      </div>
+    </form>
+  );
+};
+
 export default function Batches() {
+  const { session } = useAuth();
+  const showToast = useToast();
+  const role = session?.role;
+  const canManage = canManageBatches(role);
+
+  // The plan is a live in-memory copy: the KPI strip, the capacity reading and
+  // the impact panel all derive from it, so one transition moves every figure.
+  const [batches, setBatches] = useState(() => data.roastBatches.map((batch) => ({ ...batch })));
   const [status, setStatus] = useState('all');
   const [impactOpen, setImpactOpen] = useState(false);
-  const rows = batchRows.filter((item) => status === 'all' || item.status === status);
+  const [editingId, setEditingId] = useState(null);
+  const [noteDraft, setNoteDraft] = useState('');
+  const [noteError, setNoteError] = useState('');
 
-  const counts = {
-    all: batchRows.length,
-    roasted: batchRows.filter((item) => item.status === 'roasted').length,
-    packing: batchRows.filter((item) => item.status === 'packing').length,
-    planned: batchRows.filter((item) => item.status === 'planned').length
-  };
-  const totalKg = batchRows.reduce((sum, item) => sum + item.kg, 0);
-  const roastedBoxes = batchRows
-    .filter((item) => item.status === 'roasted')
-    .reduce((sum, item) => sum + item.boxes, 0);
-  const roastPct = Math.round(data.totals.boxesPct * 100);
+  const kpis = batchKpis(batches);
+  const utilization = capacityUtilization(batches, {
+    capacityKg,
+    alertRatio: CAPACITY_ALERT_RATIO
+  });
+  const impact = skippedImpact({
+    skipped: data.roast.skipped,
+    customers: data.customers,
+    batches,
+    plans: data.plans,
+    activeSubscribers: data.snapshot.activeSubscribers
+  });
+  const rows = batches.filter((item) => status === 'all' || item.status === status);
+
+  const counts = { all: kpis.count, ...kpis.byStatus };
   const skipsShare = impact.skippedShare === null ? DASH : pct.format(impact.skippedShare);
   const usedShare = utilization.percent === null ? DASH : `%${int.format(utilization.percent)}`;
+
+  const advanceBatch = (item) => {
+    const next = nextBatchStatus(item.status);
+    if (!next || !canTransitionBatch(role, item.status)) return;
+    setBatches((current) => current.map((row) => (
+      row.id === item.id ? { ...row, status: next, statusLabel: batchStatusLabel(next) } : row
+    )));
+    showToast(`Parti durumu güncellendi: ${batchStatusLabel(next)}.`);
+  };
+
+  const startNoteEdit = (item) => {
+    setEditingId(item.id);
+    setNoteDraft(typeof item.note === 'string' ? item.note : '');
+    setNoteError('');
+  };
+
+  const cancelNoteEdit = () => {
+    setEditingId(null);
+    setNoteDraft('');
+    setNoteError('');
+  };
+
+  const saveNote = (id) => {
+    const note = noteDraft.trim().slice(0, BATCH_NOTE_MAX);
+    if (!note) {
+      setNoteError('Not boş olamaz.');
+      return;
+    }
+    setBatches((current) => current.map((row) => (row.id === id ? { ...row, note } : row)));
+    cancelNoteEdit();
+    showToast('Parti notu güncellendi.');
+  };
+
+  const noteEditor = (item, surface) => (
+    <BatchNoteEditor
+      batchId={item.id}
+      surface={surface}
+      value={noteDraft}
+      error={noteError}
+      onChange={(value) => {
+        setNoteDraft(value);
+        if (noteError) setNoteError('');
+      }}
+      onSave={() => saveNote(item.id)}
+      onCancel={cancelNoteEdit}
+    />
+  );
 
   return (
     <section className="view" aria-labelledby="batches-title">
@@ -90,23 +188,23 @@ export default function Batches() {
       <div className="kpis" aria-label="Haftalık kavurma özeti">
         <div className="kpi lead">
           <p className="kpi-label">Planlanan kutu</p>
-          <p className="kpi-value">{int.format(data.roast.boxes)}</p>
+          <p className="kpi-value">{int.format(kpis.boxes)}</p>
           <p className="kpi-delta">
-            <span className="pos">%{roastPct} doluluk</span>{' '}
+            <span className="pos">{usedShare} doluluk</span>{' '}
             <span className="baseline">{int.format(data.roast.capacity)} kapasite</span>
           </p>
         </div>
         <div className="kpi">
-          <p className="kpi-label">Kavrulacak çekirdek</p>
-          <p className="kpi-value">{fmtWeight(totalKg)}</p>
-          <p className="kpi-delta"><span className="baseline">{batchRows.length} aktif parti</span></p>
+          <p className="kpi-label">Yeşil kahve</p>
+          <p className="kpi-value">{fmtWeight(kpis.kg)}</p>
+          <p className="kpi-delta"><span className="baseline">{kpis.count} aktif parti</span></p>
         </div>
         <div className="kpi">
           <p className="kpi-label">Tamamlanan parti</p>
-          <p className="kpi-value">{counts.roasted} / {batchRows.length}</p>
+          <p className="kpi-value">{kpis.completedCount} / {kpis.count}</p>
           <p className="kpi-delta">
-            <span className="pos">{int.format(roastedBoxes)} kutu</span>{' '}
-            <span className="baseline">kavruldu</span>
+            <span className="pos">{int.format(kpis.completedBoxes)} kutu</span>{' '}
+            <span className="baseline">tamamlandı</span>
           </p>
         </div>
         <div className="kpi">
@@ -254,15 +352,15 @@ export default function Batches() {
       <p className="result-count" aria-live="polite">{int.format(rows.length)} parti</p>
 
       <div className="table-wrap">
-        <table className="subs-table">
+        <table className="subs-table batches-table">
           <colgroup>
-            <col style={{ width: '26%' }} />
-            <col style={{ width: '12%' }} />
-            <col style={{ width: '10%' }} />
-            <col style={{ width: '10%' }} />
-            <col style={{ width: '13%' }} />
+            <col style={{ width: '24%' }} />
             <col style={{ width: '11%' }} />
-            <col />
+            <col style={{ width: '8%' }} />
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '10%' }} />
+            <col style={{ width: '24%' }} />
           </colgroup>
           <thead>
             <tr>
@@ -276,44 +374,103 @@ export default function Batches() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((item) => (
-              <tr key={item.id}>
-                <td className="name-cell">
-                  <div className="sub-id">
-                    <span className="name">{item.origin}</span>
-                    <span className="id">{item.id}</span>
-                  </div>
-                </td>
-                <td>{item.roastLevel}</td>
-                <td className="n">{int.format(item.boxes)}</td>
-                <td className="n">{fmtWeight(item.kg)}</td>
-                <td><StatusBadge status={item.status} label={item.statusLabel} /></td>
-                <td className="n">{fmtDay(item.roastDate)}</td>
-                <td>{item.note}</td>
-              </tr>
-            ))}
+            {rows.map((item) => {
+              const transition = canManage ? batchTransition(item.status) : null;
+              const editing = editingId === item.id;
+              return (
+                <tr key={item.id}>
+                  <td className="name-cell">
+                    <div className="sub-id">
+                      <span className="name">{item.origin}</span>
+                      <span className="id">{item.id}</span>
+                    </div>
+                  </td>
+                  <td>{item.roastLevel}</td>
+                  <td className="n">{int.format(item.boxes)}</td>
+                  <td className="n">{fmtWeight(item.kg)}</td>
+                  <td>
+                    <div className="batch-status">
+                      <StatusBadge status={item.status} label={batchStatusLabel(item.status)} />
+                      {transition && (
+                        <button
+                          className="row-action batch-advance"
+                          type="button"
+                          aria-label={`${item.id} · ${transition.action}`}
+                          onClick={() => advanceBatch(item)}
+                        >
+                          {transition.action}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                  <td className="n">{fmtDay(item.roastDate)}</td>
+                  <td className="batch-note-cell">
+                    {editing ? noteEditor(item, 'table') : (
+                      <div className="batch-note">
+                        <span className="batch-note-text">{item.note || DASH}</span>
+                        {canManage && (
+                          <button
+                            className="row-action"
+                            type="button"
+                            aria-label={`${item.id} notunu düzenle`}
+                            onClick={() => startNoteEdit(item)}
+                          >
+                            Not düzenle
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
 
       <div className="subs-cards">
-        {rows.map((item) => (
-          <article className="sub-row" key={item.id}>
-            <div className="sub-top">
-              <div className="sub-id">
-                <span className="name">{item.origin}</span>
-                <span className="id">{item.id} · {item.roastLevel}</span>
+        {rows.map((item) => {
+          const transition = canManage ? batchTransition(item.status) : null;
+          const editing = editingId === item.id;
+          return (
+            <article className="sub-row" key={item.id}>
+              <div className="sub-top">
+                <div className="sub-id">
+                  <span className="name">{item.origin}</span>
+                  <span className="id">{item.id} · {item.roastLevel}</span>
+                </div>
+                <StatusBadge status={item.status} label={batchStatusLabel(item.status)} />
               </div>
-              <StatusBadge status={item.status} label={item.statusLabel} />
-            </div>
-            <p className="sub-meta">
-              {int.format(item.boxes)} kutu · {fmtWeight(item.kg)} · {fmtDay(item.roastDate)}
-            </p>
-            <div className="sub-bottom">
-              <span className="signal">{item.note}</span>
-            </div>
-          </article>
-        ))}
+              <p className="sub-meta">
+                {int.format(item.boxes)} kutu · {fmtWeight(item.kg)} · {fmtDay(item.roastDate)}
+              </p>
+              {editing ? (
+                <div className="batch-card-note">{noteEditor(item, 'card')}</div>
+              ) : (
+                <div className="sub-bottom">
+                  <span className="signal">{item.note || DASH}</span>
+                  {canManage && (
+                    <button
+                      className="row-action"
+                      type="button"
+                      aria-label={`${item.id} notunu düzenle`}
+                      onClick={() => startNoteEdit(item)}
+                    >
+                      Not düzenle
+                    </button>
+                  )}
+                </div>
+              )}
+              {transition && (
+                <div className="batch-card-actions">
+                  <button className="btn" type="button" onClick={() => advanceBatch(item)}>
+                    {transition.action}
+                  </button>
+                </div>
+              )}
+            </article>
+          );
+        })}
       </div>
     </section>
   );
