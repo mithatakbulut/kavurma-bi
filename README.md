@@ -81,7 +81,7 @@ Davranış:
 
 - **Giriş** — `/giris` adresindeki demo giriş kapısı; üç hesap, satır içi hata ve şifre göster/gizle. Oturum yokken diğer adresler buraya yönlenir.
 - **Dört KPI** — aylık yinelenen gelir, aktif abone, yeni abone, aylık churn. Değişimler son 4 haftaya göre hesaplanır; referans dönem her etiketin yanında yazar.
-- **Abone akışı** — haftalık katılan/ayrılan sütunları, 4 / 8 / 13 hafta arasında geçiş. Net değer grafiğin üstünde.
+- **Abone akışı** — haftalık katılan/ayrılan sütunları veya Net Büyüme görünümü (haftalık net değişim ve churn); 4 / 8 / 13 hafta arasında geçiş. Her hafta sütunu klavyeyle seçilebilir; seçilen haftanın katılan, ayrılan, net ve churn değerleri grafiğin altındaki canlı özet şeridinde görünür. Seçimi aynı haftaya tıklayarak veya Esc ile temizleyebilirsin.
 - **Plan dağılımı** — Keşif, Tek Menşe ve Ofis planlarının abone sayıları; çubuklar gerçek payı gösterir.
 - **Kavurma planı** — bu haftanın kutu/kapasite oranı, atlayan abone sayısı ve bir sonraki kavurma.
 - **Riskli aboneler** — risk skoruna göre sıralı liste. Her satırdaki **Mesaj** düğmesi, müşteriye özel bir taslak açar; taslağı düzenleyip panoya kopyalayabilir veya e-posta uygulamasında açabilirsin.
@@ -113,6 +113,7 @@ src/main.jsx               React kökü ve global CSS
 src/App.jsx                BrowserRouter ve rota tablosu
 src/data.js                demo verisi, demo hesapları ve tutarlılık kontrolleri
 src/lib/charts.js          bağımlılıksız SVG grafik yardımcıları
+src/lib/flowStats.js       haftalık net, churn ve dönem özeti hesapları
 src/lib/format.js          sayı/tarih biçimleri, risk seviyesi, CSV, pano kopyalama
 src/context/               oturum/rol ve toast sağlayıcıları
 src/components/            kabuk, korumalı rota kapıları, diyaloglar, grafik

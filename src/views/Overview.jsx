@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import data from '../data.js';
 import FlowChart from '../components/FlowChart.jsx';
@@ -6,12 +6,17 @@ import { MessageButton, SubscriberOpen } from '../components/SubscriberActions.j
 import {
   dateOf, dec1, fmtDay, fmtNextRoast, int, money, pct, signedInt, signedMoney
 } from '../lib/format.js';
+import {
+  findWeek, flowNote, formatChurn, keepWeekInWindow, netTone, summarizeFlow, weekRangeLabel, weeksWithStats
+} from '../lib/flowStats.js';
 
 export default function Overview() {
   const { canAct, openMessage, openDrawer } = useOutletContext();
-  const [period, setPeriod] = useState(8);
-
   const { totals, snapshot } = data;
+  const [period, setPeriod] = useState(8);
+  const [mode, setMode] = useState('flow');
+  const [selectedStart, setSelectedStart] = useState(null);
+
   const mrrDelta = snapshot.mrr - snapshot.priorMrr;
   const churnNow = Math.round(totals.churn * 1000) / 10;
   const churnPrior = Math.round(totals.priorChurn * 1000) / 10;
@@ -22,8 +27,13 @@ export default function Overview() {
 
   const last4 = data.weeks.slice(-4).map((week) => week.cancelled);
   const riskCustomers = data.atRisk;
-  const windowWeeks = data.weeks.slice(-period);
-  const net = windowWeeks.reduce((sum, week) => sum + week.joined - week.cancelled, 0);
+  const flowWeeks = useMemo(
+    () => weeksWithStats(data.weeks, snapshot.activeSubscribers),
+    [snapshot.activeSubscribers]
+  );
+  const windowWeeks = useMemo(() => flowWeeks.slice(-period), [flowWeeks, period]);
+  const flowSummary = useMemo(() => summarizeFlow(windowWeeks), [windowWeeks]);
+  const selected = findWeek(windowWeeks, selectedStart);
 
   const planShares = data.plans.map((plan) => plan.subscribers / totals.totalSubs);
   const planColors = ['var(--accent)', 'var(--text)', 'var(--chart-muted)'];
@@ -32,6 +42,22 @@ export default function Overview() {
 
   const handleRow = (event, customer) => {
     openDrawer(customer.id, event.currentTarget.querySelector('.row-open'));
+  };
+
+  // Escape returns the chart to the period summary, even when focus has moved
+  // away from the week buttons.
+  useEffect(() => {
+    if (!selectedStart) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) setSelectedStart(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [selectedStart]);
+
+  const changePeriod = (size) => {
+    setPeriod(size);
+    setSelectedStart((current) => keepWeekInWindow(flowWeeks.slice(-size), current));
   };
 
   return (
@@ -96,20 +122,95 @@ export default function Overview() {
           <div className="panel-head chart-head">
             <div>
               <h2 id="flow-title">Abone akışı</h2>
-              <p className="meta">Haftalık katılan ve ayrılan</p>
+              <p className="meta">
+                {mode === 'net' ? 'Haftalık net abone değişimi ve churn' : 'Haftalık katılan ve ayrılan'}
+              </p>
             </div>
-            <div className="segmented" role="group" aria-label="Grafik dönemi">
-              {[4, 8, 13].map((size) => (
-                <button key={size} type="button" aria-pressed={period === size} onClick={() => setPeriod(size)}>
-                  {size} hafta
+            <div className="chart-controls">
+              <div className="segmented" role="group" aria-label="Grafik görünümü">
+                <button type="button" aria-pressed={mode === 'flow'} onClick={() => setMode('flow')}>
+                  Katılım / İptal
                 </button>
-              ))}
+                <button type="button" aria-pressed={mode === 'net'} onClick={() => setMode('net')}>
+                  Net Büyüme
+                </button>
+              </div>
+              <div className="segmented" role="group" aria-label="Grafik dönemi">
+                {[4, 8, 13].map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    aria-pressed={period === size}
+                    onClick={() => changePeriod(size)}
+                  >
+                    {size} hafta
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
           <p className="chart-summary">
-            Son {int.format(period)} haftada net <strong>{signedInt(net)}</strong> abone
+            Son {int.format(period)} haftada net{' '}
+            <strong className={netTone(flowSummary.net)}>{signedInt(flowSummary.net)}</strong> abone
+            {mode === 'net' ? (
+              <>
+                {' '}· dönem churn <strong>{formatChurn(flowSummary.churnRate)}</strong>
+                {flowSummary.meanWeeklyChurn == null ? null : (
+                  <> · haftalık ort. <strong>{formatChurn(flowSummary.meanWeeklyChurn)}</strong></>
+                )}
+              </>
+            ) : (
+              <>
+                {' '}· <strong>{int.format(flowSummary.joined)}</strong> katılım,{' '}
+                <strong>{int.format(flowSummary.cancelled)}</strong> iptal
+              </>
+            )}
           </p>
-          <FlowChart size={period} />
+          <FlowChart
+            weeks={windowWeeks}
+            mode={mode}
+            selectedStart={selectedStart}
+            onSelect={setSelectedStart}
+          />
+          <div className="flow-detail" id="flow-detail" aria-live="polite" aria-atomic="true">
+            <div className="flow-detail-head">
+              <p className="flow-detail-title">
+                <strong>{selected ? weekRangeLabel(selected.start) : 'Dönem özeti'}</strong>
+                <span className="flow-detail-mode">
+                  {selected ? (mode === 'net' ? 'Net Büyüme' : 'Katılım / İptal') : `${int.format(period)} hafta`}
+                </span>
+              </p>
+              {selected ? (
+                <button type="button" className="row-action flow-detail-clear" onClick={() => setSelectedStart(null)}>
+                  Seçimi temizle
+                </button>
+              ) : null}
+            </div>
+            {selected ? (
+              <>
+                <dl className="flow-detail-stats">
+                  <div><dt>Katılan</dt><dd>{int.format(selected.joined)}</dd></div>
+                  <div><dt>Ayrılan</dt><dd>{int.format(selected.cancelled)}</dd></div>
+                  <div><dt>Net</dt><dd className={netTone(selected.net)}>{signedInt(selected.net)}</dd></div>
+                  <div><dt>Haftalık churn</dt><dd>{formatChurn(selected.churnRate)}</dd></div>
+                </dl>
+                <p className="flow-detail-note">{flowNote(selected, flowSummary)}</p>
+              </>
+            ) : (
+              <>
+                <dl className="flow-detail-stats">
+                  <div><dt>Katılan</dt><dd>{int.format(flowSummary.joined)}</dd></div>
+                  <div><dt>Ayrılan</dt><dd>{int.format(flowSummary.cancelled)}</dd></div>
+                  <div><dt>Net</dt><dd className={netTone(flowSummary.net)}>{signedInt(flowSummary.net)}</dd></div>
+                  <div><dt>Dönem churn</dt><dd>{formatChurn(flowSummary.churnRate)}</dd></div>
+                </dl>
+                <p className="flow-detail-note">
+                  Haftalık ayrıntı için grafikte bir sütuna tıklayın veya Tab ile gezinip Enter’a basın.
+                  Seçimi aynı haftaya tıklayarak ya da Esc ile temizleyin.
+                </p>
+              </>
+            )}
+          </div>
           <p className="chart-source">Kaynak: Kavurma abonelik veritabanı</p>
         </section>
 
