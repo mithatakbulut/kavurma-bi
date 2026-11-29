@@ -31,7 +31,7 @@
     {
       "id": "overview",
       "path": "/genel-bakis",
-      "description": "Subscription health overview with a headline finding, four KPIs (MRR, active subscribers, new subscribers, monthly churn), a weekly joins/cancellations chart, plan distribution, roast capacity, the top at-risk subscribers, and acquisition channels.",
+      "description": "Subscription health overview with a headline finding, four KPIs (MRR, active subscribers, new subscribers, monthly churn), a weekly subscriber-flow chart with Katılım / İptal and Net Büyüme modes plus a per-week inspector, plan distribution, roast capacity, the top at-risk subscribers, and acquisition channels.",
       "feature": "subscription-health",
       "roles": [
         "admin",
@@ -44,12 +44,17 @@
         "src/views/Overview.jsx",
         "src/components/FlowChart.jsx",
         "src/lib/charts.js",
+        "src/lib/flowStats.js",
         "src/data.js"
       ],
       "notes": [
         "Default protected view: the root path and unrecognized paths render this view when a session exists; the canonical deep link is /genel-bakis.",
         "Protected route: without a session, /genel-bakis and every other protected path redirect to /giris.",
-        "The subscriber-flow chart can be switched between 4, 8 and 13 weeks.",
+        "The subscriber-flow chart has two view modes exposed as aria-pressed buttons: Katılım / İptal draws weekly joins above and cancellations below a diverging axis, and Net Büyüme draws the weekly net delta (joins minus cancels) with positive/negative tones plus the period churn rate in the summary line.",
+        "The chart window can be switched between 4, 8 and 13 weeks; the net figure, joins/cancellations and churn in the summary line are recomputed for the selected window.",
+        "Every week column is a native button over the plot with aria-pressed, aria-controls=flow-detail and an aria-label carrying that week's joins, cancels, net and churn. Click, Enter or Space selects the week; hover and :focus-visible tint the column.",
+        "Selecting a week fills the polite live region (#flow-detail) under the chart with the week range, joins, cancels, signed net, weekly churn rate and a one-sentence operational note. Clicking the active week again, pressing Escape, or using Seçimi temizle returns the strip to the period summary.",
+        "Changing the period keeps the selected week while it remains inside the new window and clears the selection when the week falls outside it; switching the view mode keeps the same week selected.",
         "The at-risk preview shows four at-risk subscribers and links to /aboneler?filter=risk.",
         "The at-risk message buttons are hidden for the viewer role."
       ]

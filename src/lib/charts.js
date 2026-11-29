@@ -336,10 +336,11 @@ const Charts = (() => {
   // Two directions on one scale: what went out above the zero line and what came in below it (sold and bought,
   // income and spend). The axis says which is which, with signed ticks and a caption on each side of zero.
   // mark: [indices] draws those periods in a second tone with their own legend entry (the nights the car charged).
-  function diverging(el, { labels, up, down, values, above = 'Above', below = 'Below', mark = [], markLabel = null, markSide = 'below', partial = null, format = fmt.int, tickFormat = null, height = 200, annotations, reference, xAt = null, legend = null }) {
+  // aboveColour/belowColour override the two tones; onDraw reports the plot geometry so a caller can overlay its own controls.
+  function diverging(el, { labels, up, down, values, above = 'Above', below = 'Below', mark = [], markLabel = null, markSide = 'below', partial = null, format = fmt.int, tickFormat = null, height = 200, annotations, reference, xAt = null, legend = null, aboveColour = null, belowColour = null, onDraw = null }) {
     if (values) { up = values.map((v) => Math.max(0, v || 0)); down = values.map((v) => Math.max(0, -(v || 0))); }
     up = up || labels.map(() => 0); down = down || labels.map(() => 0);
-    const st = { above: { fill: css(el, '--chart-1', '#2f6fdf') }, below: { fill: css(el, '--chart-muted', '#c9c9c9') }, mark: { fill: css(el, '--chart-mark', css(el, '--ink', '#111')) } };
+    const st = { above: { fill: aboveColour || css(el, '--chart-1', '#2f6fdf') }, below: { fill: belowColour || css(el, '--chart-muted', '#c9c9c9') }, mark: { fill: css(el, '--chart-mark', css(el, '--ink', '#111')) } };
     const marked = (i, side) => mark.includes(i) && (markSide === 'both' || markSide === side);
     const tick = (v) => (v > 0 ? '+' : v < 0 ? MINUS : '') + (tickFormat || format)(Math.abs(v));
     const draw = () => {
@@ -367,6 +368,7 @@ const Charts = (() => {
       references(g, el, reference, { y, padL, w, boxes: labels.map((_, i) => ({ x0: x(i) - bw / 2, x1: x(i) + bw / 2, y0: y(up[i]), y1: y(-down[i]) })) });
       notesOver(g, el, N, { padT, h, padB });
       s.setAttribute('aria-label', `${above} above the line and ${below} below it, ${labels[0]} to ${labels.at(-1)}`);
+      if (onDraw) onDraw({ width: w, height: h, padL, padB, padT, band, count: labels.length });
     };
     draw(); watch(el, draw); settle(draw);
     const items = [];
