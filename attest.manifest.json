@@ -17,13 +17,15 @@
         "src/App.jsx",
         "src/views/AuthView.jsx",
         "src/context/AuthContext.jsx",
+        "src/lib/redirect.js",
         "src/data.js"
       ],
       "notes": [
         "Public route: it is the only view reachable without a session; every other path redirects here.",
         "The three demo credentials are shown on the sign-in card on purpose. They are mock values checked in the browser, not real accounts.",
         "Successful sign-in stores {email, role, name, title} in sessionStorage under kavurma.session; there is no cookie, localStorage persistence, backend or real credential verification.",
-        "After signing in, the app returns to the protected path that originally redirected to /giris; otherwise it opens /genel-bakis.",
+        "After signing in, the app returns to the exact protected URL that originally redirected to /giris, including its query string and URL-encoded Turkish characters (for example /aboneler?filter=risk&q=%C5%9F&drawer=KV-1042); a direct visit to /giris opens /genel-bakis.",
+        "The remembered target is validated before use: only same-origin absolute paths are accepted, and /giris itself, protocol-relative (//host) and off-site values fall back to /genel-bakis.",
         "A fresh browser session starts signed out; reloading the same tab keeps the session until sign-out or tab close.",
         "The password field has a show/hide control; demo account rows fill the form for keyboard and manual testing."
       ]
@@ -75,6 +77,7 @@
         "src/views/Subscribers.jsx",
         "src/components/SubscriberDrawer.jsx",
         "src/components/MessageDialog.jsx",
+        "src/lib/searchNav.js",
         "src/lib/drawerQuery.js",
         "src/lib/subscriberRisk.js",
         "src/lib/roles.js",
@@ -83,7 +86,11 @@
       "notes": [
         "Protected route: without a session, /aboneler redirects to /giris.",
         "Supported query parameters: filter=all|risk|healthy, q=<search text> and drawer=<subscriberID>; invalid filter values are removed and fall back to all.",
-        "Filter and search live in the URL query string, so deep links and reloads keep the same list state. Sort order is UI state only and is not stored in the URL.",
+        "Filter and search live in the URL query string, so deep links and reloads keep the same list state: ?q= filters the visible rows (name, ID, plan and signal, with Turkish-aware folding) and ?filter= narrows the list. Sort order is UI state only and is not stored in the URL.",
+        "Both search fields are ARIA 1.2 comboboxes: role=combobox on the input with aria-expanded, aria-controls and aria-activedescendant, and role=listbox/role=option for the popup. ArrowDown and ArrowUp move the active option and wrap at both ends, Home/End jump to the first/last option, Enter opens the highlighted subscriber, and Escape closes the popup, clears the query and blurs the field.",
+        "The empty or focused popup shows quick-filter suggestion chips with live counts: Riskli aboneler navigates to /aboneler?filter=risk, while Ödeme gecikmesi and Teslimat fill the field with a query that the signal index understands (payment signals such as kart/fatura and delivery signals such as teslimat/adres/iade are folded into the searchable text).",
+        "The popup reports the matching subscriber count in a polite live region (aria-live=polite, aria-atomic=true) as the query changes, and the count uses the same Turkish diacritic folding as the list so ş/ğ/ü/ö/ç/ı and their ASCII forms agree.",
+        "On /aboneler both search fields share ?q=: the visible field (header on desktop, toolbar on mobile; the toolbar field is hidden at desktop widths) writes q while typing so the rows filter live, and Escape clears it. Enter with no highlighted subscriber keeps that query; from another view the global header field navigates to /aboneler?q=<query>. Choosing a subscriber from the global header deep-links to /aboneler?drawer=<id>.",
         "Opening the subscriber drawer from /aboneler writes drawer=<subscriberID> into the query string without dropping filter or q. Closing it (close button, backdrop or Escape) removes only drawer, so the current filter and search stay in place.",
         "Deep-linking or reloading /aboneler?drawer=KV-1042 opens that drawer automatically. IDs are matched case-insensitively against the bundled subscribers; an unknown or malformed drawer value is removed with a history replacement and the list still renders.",
         "The drawer is a <dialog> overlay with two tabs: Özet (risk score, plan, tenure, last box, signal, e-mail copy) and Risk & Müdahale (risk score breakdown, signal rationale and intervention log). The tabs expose role=tablist, role=tab, role=tabpanel, aria-selected, roving tabindex and Arrow/Home/End key handling; Escape closes the dialog.",
@@ -203,7 +210,7 @@
     },
     {
       "id": "search-filter-sort-subscribers",
-      "description": "Search the subscriber list by name, ID, plan or signal; filter by all, risky or healthy; sort by risk score, name or tenure; and clear filters from the empty state. Filter and search survive a reload because they are query parameters.",
+      "description": "Search the subscriber list by name, ID, plan or signal; filter by all, risky or healthy; sort by risk score, name or tenure; and clear filters from the empty state. The combobox supports ArrowUp/ArrowDown/Home/End/Enter/Escape keyboard navigation, and filter and search survive a reload because they are query parameters.",
       "routeIds": [
         "subscribers"
       ],
@@ -320,7 +327,7 @@
     "Mock authentication is implemented entirely client-side for demo and QA purposes: three demo accounts, a sessionStorage record under kavurma.session, and a public /giris sign-in route. There is no backend, no cookie, no real credential verification and no security boundary.",
     "Role gating is part of the demo UI, not an authorization control. Admin and operations roles can use every view, CSV export, message draft and action resolution; the viewer role is limited to the overview, subscriber list and roast batches with read-only subscriber details.",
     "The app is a Vite + React single-page application using BrowserRouter. Routes are real paths, not hashes. Vite serves the SPA fallback in dev and preview; Vercel uses the catch-all rewrite in vercel.json for deep links.",
-    "Route guards live in src/components/RouteGuards.jsx: RequireAuth redirects signed-out visitors to /giris and preserves the requested path, while RequireRole redirects unauthorized roles to /genel-bakis with a notice.",
+    "Route guards live in src/components/RouteGuards.jsx: RequireAuth redirects signed-out visitors to /giris and preserves the requested pathname and query string, while RequireRole redirects unauthorized roles to /genel-bakis with a notice. src/lib/redirect.js validates the remembered target before the sign-in view navigates back.",
     "All figures come from bundled demo data in src/data.js; there are no API calls, databases or third-party network requests. Action resolutions are in-memory only and are not persisted anywhere.",
     "No destructive actions are implemented: the message dialog does not send messages, and CSV export only creates a local download.",
     "Charts, filtering, sorting, CSV export, message drafting, action resolution and mobile navigation require JavaScript; the app requires a build step and cannot run from file://.",

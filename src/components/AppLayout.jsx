@@ -6,6 +6,7 @@ import { useToast } from '../context/ToastContext.jsx';
 import { DRAWER_PARAM, readDrawerParam, withoutDrawerParam, withDrawerParam } from '../lib/drawerQuery.js';
 import { downloadCsv, initials } from '../lib/format.js';
 import { canAddInterventionNote } from '../lib/roles.js';
+import { normalizeQuery } from '../lib/searchNav.js';
 import { buildInterventionIndex, createInterventionNote } from '../lib/subscriberRisk.js';
 import BrandMark from './BrandMark.jsx';
 import MessageDialog from './MessageDialog.jsx';
@@ -96,6 +97,20 @@ export default function AppLayout() {
   const pathKey = location.pathname.replace(/\/+$/, '') || '/';
   const meta = PAGE_META[pathKey] || PAGE_META['/genel-bakis'];
   const isSubscribers = pathKey === '/aboneler';
+
+  // /aboneler owns search in ?q=. The desktop header field is the visible one
+  // there, so it shares the same URL state as the (mobile) toolbar field.
+  const subscriberQuery = isSubscribers
+    ? normalizeQuery(new URLSearchParams(location.search).get('q') ?? '')
+    : undefined;
+
+  const setSubscriberQuery = (next) => {
+    const params = new URLSearchParams(location.search);
+    const value = normalizeQuery(next);
+    if (value.trim()) params.set('q', value);
+    else params.delete('q');
+    navigate({ pathname: location.pathname, search: params.toString() }, { replace: true });
+  };
 
   // /aboneler owns the drawer in the URL; every other route keeps it in memory.
   const drawerId = isSubscribers ? readDrawerParam(location.search) : storedDrawerId;
@@ -405,7 +420,12 @@ export default function AppLayout() {
               <span className="current">{meta.crumb}</span>
             </nav>
 
-            <SubscriberSearch variant="topbar" onSelect={openDrawer} />
+            <SubscriberSearch
+              variant="topbar"
+              onSelect={openDrawer}
+              value={subscriberQuery}
+              onQueryChange={isSubscribers ? setSubscriberQuery : undefined}
+            />
 
             <div className="topbar-actions">
               {canAct && (

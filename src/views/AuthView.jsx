@@ -3,6 +3,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import data from '../data.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import BrandMark from '../components/BrandMark.jsx';
+import { safeReturnTo } from '../lib/redirect.js';
 
 export default function AuthView() {
   const { session, signIn } = useAuth();
@@ -19,7 +20,7 @@ export default function AuthView() {
   }, []);
 
   const returnTo = location.state?.from;
-  const destination = returnTo && returnTo.startsWith('/') && returnTo !== '/giris' ? returnTo : '/genel-bakis';
+  const destination = safeReturnTo(returnTo);
 
   if (session) {
     return <Navigate to={destination} replace />;
