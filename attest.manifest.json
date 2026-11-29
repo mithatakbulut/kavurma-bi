@@ -134,16 +134,23 @@
         "operations",
         "viewer"
       ],
-      "description": "Weekly roast-batch plan with four KPIs (planned boxes, green coffee weight, completed batches, skipped subscribers), a status filter, and a batch table/card list with origin, roast level, boxes, kilograms, status, date and note.",
+      "description": "Weekly roast-batch plan with four KPIs (planned boxes, green coffee weight, completed batches, skipped subscribers), a capacity-utilization panel with an alert-threshold marker, percentage and status badge, an expandable skipped-subscriber impact panel that deep-links into the at-risk subscriber list, a status filter, and a batch table/card list with origin, roast level, boxes, kilograms, status, date and note.",
       "files": [
         "src/App.jsx",
         "src/components/AppLayout.jsx",
         "src/views/Batches.jsx",
+        "src/lib/batchCapacity.js",
         "src/data.js"
       ],
       "notes": [
         "Protected route: without a session, /partiler redirects to /giris.",
         "Status filter values are all|roasted|packing|planned; counts are derived from the bundled batch rows.",
+        "The Kapasite Kullanımı & Uyarı Eşiği panel sums the green-coffee kilos of the bundled batch rows (442 kg) and compares them with the weekly capacity of 2.100 boxes at 250 g per box (525 kg), so the reading is 84% with 83 kg of remaining capacity.",
+        "The utilization bar is a role=progressbar with aria-valuemin=0, aria-valuemax=100 and aria-valuenow clamped to 100; aria-valuetext carries the 442 kg / 525 kg figures and the exact percentage. The 80% alert threshold (420 kg) is drawn as a marker on the track and is decorative.",
+        "The status badge is Normal below 80% of weekly capacity, Eşik Yakın from 80% up to and including 100%, and Kapasite Aşımı above 100%. The bundled week sits at 84%, so the badge reads Eşik Yakın and the note states the 420 kg alert threshold, the 83 kg headroom and the 84% reading.",
+        "Atlanan Abone Etkisi is a collapsed-by-default disclosure section: its toggle button carries aria-expanded and aria-controls=skipped-impact-body, and the section heading is the toggle. Expanding it reveals four impact stats (78 skipped subscribers, the 4,2% share of active subscribers, 19,5 kg of deferred green coffee and ₺9.038 of monthly plan value at risk) plus the retention list.",
+        "The retention list holds the 12 bundled subscribers with a risk score of 35 or higher, sorted by risk descending, each with plan, signal and score. Every row links to /aboneler?drawer=<subscriberID>&filter=risk, which opens that subscriber's drawer on the risk-filtered list; the panel footer links to /aboneler?filter=risk and reports the 4 batches (232 kg) that are still packing or planned.",
+        "Capacity and impact figures are derived by src/lib/batchCapacity.js from src/data.js; the panel is read-only for every role, including viewer, and never changes batch status, packing progress or subscriber data.",
         "The view is read-only in this demo; batch status and packing progress are not editable.",
         "Mobile layouts switch the table to cards that keep the origin, roast level, boxes, kilograms, date and note."
       ]
@@ -317,6 +324,6 @@
     "All figures come from bundled demo data in src/data.js; there are no API calls, databases or third-party network requests. Action resolutions are in-memory only and are not persisted anywhere.",
     "No destructive actions are implemented: the message dialog does not send messages, and CSV export only creates a local download.",
     "Charts, filtering, sorting, CSV export, message drafting, action resolution and mobile navigation require JavaScript; the app requires a build step and cannot run from file://.",
-    "The repository has no documented automated test suite; verify with npm run build plus browser checks of the route guards, filters and dialogs."
+    "The repository verifies with ./scripts/verify.sh, which runs the Node unit tests in test/, the Vite production build, the architecture import check and the local secret scan; browser checks of the route guards, filters and dialogs remain manual."
   ]
 }

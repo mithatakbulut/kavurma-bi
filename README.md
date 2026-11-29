@@ -37,7 +37,7 @@ sahibi tarafından yapılandırılmalıdır; bkz. `docs/github-setup.md`.
 | `/genel-bakis` | Genel bakış | `admin`, `operations`, `viewer` |
 | `/aboneler` | Aboneler; `?filter=all\|risk\|healthy`, `?q=<arama>`, `?drawer=<abone no>` | `admin`, `operations`, `viewer` |
 | `/aksiyonlar` | Aksiyon kuyruğu | `admin`, `operations`; `viewer` `/genel-bakis`'e yönlenir |
-| `/partiler` | Kavurma partileri | `admin`, `operations`, `viewer` |
+| `/partiler` | Kavurma partileri; haftalık kapasite kullanımı, uyarı eşiği ve atlanan abone etkisi | `admin`, `operations`, `viewer` |
 | `/` ve bilinmeyen yollar | Oturum varsa `/genel-bakis`, yoksa `/giris` | — |
 
 - Adresler artık hash değil, gerçek yollardır: `#aboneler` yerine `/aboneler`.
@@ -88,7 +88,7 @@ Davranış:
 - **Aboneler** — 24 kişilik tam liste; arama, Tümü/Riskli/Sağlıklı filtresi ve sıralama. Mobilde tablo, tüm alanları koruyan iki satırlı kartlara dönüşür.
 - **Abone detayı** — bir aboneye (tablo satırı, kart veya riskli abone satırı) tıklayınca sağdan detay çekmecesi açılır: risk skoru ve durumu, plan, üyelik süresi, son kutu, sinyal ve e-posta. Çekmeceden e-posta kopyalanabilir veya kişiye özel mesaj taslağı açılabilir.
 - **Aksiyonlar** — teslimat, ödeme ve geri kazanım kuyruğu; kategori/durum filtresi, telafi veya çözüm kaydı, çözüldü/yeniden aç ve mesaj taslağına geçiş. Yalnızca `admin` ve `operations` rolleri görür.
-- **Kavurma partileri** — haftalık parti listesi, menşe, kavrum seviyesi, kutu/kg, durum ve not; durum filtresi.
+- **Kavurma partileri** — haftalık parti listesi, menşe, kavrum seviyesi, kutu/kg, durum ve not; durum filtresi. Üstteki **Kapasite Kullanımı & Uyarı Eşiği** paneli partilerin çekirdek kilosunu (442 kg) haftalık 2.100 kutuluk kapasiteyle (525 kg) karşılaştırır, yüzdeyi ve durumu (Normal / Eşik Yakın / Kapasite Aşımı) gösterir, %80 eşiğini çubuk üzerinde işaretler. **Atlanan Abone Etkisi** bölümü varsayılan olarak kapalıdır; açıldığında atlanan abone sayısını, ertelenen çekirdeği ve aylık plan değerini, ayrıca risk skoru 35 ve üzeri aboneleri listeler. Her satır `/aboneler?drawer=<abone no>&filter=risk` bağlantısıyla aboneyi riskli filtrede ve çekmecesi açık şekilde açar.
 - **CSV indir** — haftalık akışı ve abone listesini tek dosyada indirir. `viewer` rolünde gizlidir.
 - Klavye: `/` aramaya gider, `Esc` açık katmanı kapatır, tüm kontroller klavyeyle kullanılabilir.
 
