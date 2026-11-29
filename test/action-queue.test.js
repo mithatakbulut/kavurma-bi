@@ -3,12 +3,18 @@ import test from 'node:test';
 
 import data from '../src/data.js';
 import {
+  CREATE_CATEGORIES,
   NOTE_MIN,
   PRIORITY_BANDS,
+  addDaysIso,
+  buildActionItem,
   categoryCounts,
+  defaultActionDue,
+  nextActionId,
   priorityOf,
   sortActions,
   summarizeActions,
+  validateNewAction,
   validateResolutionNote
 } from '../src/lib/actionQueue.js';
 
@@ -23,6 +29,13 @@ const action = (overrides) => ({
   status: 'pending',
   resolution: '',
   note: '',
+  ...overrides
+});
+const draft = (overrides) => ({
+  customerId: 'KV-1042',
+  category: 'teslimat',
+  due: '2026-11-23',
+  note: 'Kargo takibi paylaşıldı',
   ...overrides
 });
 
@@ -177,4 +190,146 @@ test('a valid resolution note is whitespace-collapsed and trimmed', () => {
   assert.equal(result.ok, true);
   assert.equal(result.value, 'Kargo takibi paylaşıldı');
   assert.equal(result.error, '');
+});
+
+test('creatable categories are the three queues, without the all chip', () => {
+  assert.deepEqual(
+    CREATE_CATEGORIES.map((item) => item.key),
+    ['teslimat', 'odeme', 'geri-kazanim']
+  );
+  assert.deepEqual(
+    CREATE_CATEGORIES.map((item) => item.label),
+    ['Teslimat', 'Ödeme', 'Geri kazanım']
+  );
+  assert.ok(!CREATE_CATEGORIES.some((item) => item.key === 'all'));
+});
+
+test('a complete new action passes and normalises its note', () => {
+  const result = validateNewAction(draft({ note: '  Kargo   takibi  paylaşıldı ' }));
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.errors, {});
+  assert.equal(result.firstInvalid, null);
+  assert.deepEqual(result.value, {
+    customerId: 'KV-1042',
+    category: 'teslimat',
+    due: '2026-11-23',
+    note: 'Kargo takibi paylaşıldı'
+  });
+});
+
+test('an empty new action reports every field and names the first one', () => {
+  const result = validateNewAction({});
+  assert.equal(result.ok, false);
+  assert.equal(result.value, null);
+  assert.deepEqual(Object.keys(result.errors), ['customerId', 'category', 'due', 'note']);
+  assert.equal(result.firstInvalid, 'customerId');
+  assert.ok(result.errors.customerId.includes('abone'));
+  assert.ok(result.errors.due.includes('Hedef tarih'));
+});
+
+test('new action validation rejects unknown subscribers, categories and dates', () => {
+  const unknown = validateNewAction(draft({ customerId: 'KV-9999' }), { customerById });
+  assert.equal(unknown.ok, false);
+  assert.ok(unknown.errors.customerId.includes('bulunamadı'));
+
+  const badCategory = validateNewAction(draft({ category: 'iade' }));
+  assert.equal(badCategory.ok, false);
+  assert.equal(badCategory.firstInvalid, 'category');
+  assert.ok(badCategory.errors.category);
+
+  for (const due of ['', '23.11.2026', '2026-02-30', '2026-13-01']) {
+    const result = validateNewAction(draft({ due }));
+    assert.equal(result.ok, false, `due=${due}`);
+    assert.ok(result.errors.due, `due=${due}`);
+  }
+  assert.equal(validateNewAction(draft({ due: '2027-02-28' })).ok, true);
+  assert.equal(validateNewAction(draft({ due: '2028-02-29' })).ok, true);
+});
+
+test('new action notes reuse the eight-character operations note rule', () => {
+  for (const note of ['', '   ', '\n\t ']) {
+    const result = validateNewAction(draft({ note }));
+    assert.equal(result.ok, false, `note=${JSON.stringify(note)}`);
+    assert.ok(result.errors.note.includes('zorunlu'));
+  }
+
+  const short = validateNewAction(draft({ note: 'kargo' }));
+  assert.equal(short.ok, false);
+  assert.equal(short.firstInvalid, 'note');
+  assert.ok(short.errors.note.includes(String(NOTE_MIN)));
+
+  assert.equal(
+    validateNewAction(draft({ note: 'a      b' })).ok,
+    false,
+    'collapsing the spaces leaves fewer than eight characters'
+  );
+  assert.equal(validateNewAction(draft({ note: 'abcdefgh' })).ok, true);
+});
+
+test('the next action id continues above the highest numbered action', () => {
+  assert.equal(nextActionId(data.actions), 'AK-213');
+  assert.equal(nextActionId([]), 'AK-1');
+  assert.equal(nextActionId([{ id: 'AK-009' }, { id: 'nope' }, { id: null }, {}]), 'AK-10');
+  assert.equal(
+    nextActionId([{ id: 'AK-212' }, { id: 'AK-300' }, { id: 'AK-099' }]),
+    'AK-301'
+  );
+});
+
+test('a new action item is deterministic and stays pending', () => {
+  const input = draft({ note: '  Ücretsiz  telafi kutusu gönderildi ' });
+  const expected = {
+    id: 'AK-213',
+    customerId: 'KV-1042',
+    category: 'teslimat',
+    categoryLabel: 'Teslimat',
+    due: '2026-11-23',
+    status: 'pending',
+    resolution: '',
+    note: 'Ücretsiz telafi kutusu gönderildi'
+  };
+
+  assert.deepEqual(buildActionItem(input, data.actions), expected);
+  assert.deepEqual(buildActionItem(input, data.actions), expected, 'same input, same item');
+
+  const sourceIds = ids(data.actions);
+  buildActionItem(input, data.actions);
+  assert.deepEqual(ids(data.actions), sourceIds, 'building must not touch the queue');
+
+  assert.equal(buildActionItem(draft({ note: 'kısa' }), data.actions), null);
+  assert.equal(buildActionItem(draft({ category: 'iade' }), data.actions), null);
+  assert.equal(buildActionItem({}, data.actions), null);
+
+  const second = buildActionItem(draft({ category: 'odeme' }), [expected, ...data.actions]);
+  assert.equal(second.id, 'AK-214');
+  assert.equal(second.categoryLabel, 'Ödeme');
+});
+
+test('prepending a new action moves the counts and the summary bar', () => {
+  const item = buildActionItem(draft({ customerId: 'KV-1087', category: 'odeme' }), data.actions);
+  const next = [item, ...data.actions];
+
+  assert.equal(categoryCounts(next).all, 13);
+  assert.equal(categoryCounts(next).odeme, 4);
+  assert.equal(categoryCounts(next)['geri-kazanim'], 5);
+  assert.equal(categoryCounts(next, 'pending').all, 12);
+
+  const summary = summarizeActions(next);
+  assert.equal(summary.pending, 12);
+  assert.equal(summary.resolved, 1);
+  assert.equal(summary.total, 13);
+
+  // KV-1087 has risk 78, so the seeded AK-201 (risk 82) keeps the top slot.
+  assert.equal(sortActions(next, { sort: 'risk', customerById })[0].id, 'AK-201');
+});
+
+test('the default target date is the next demo day and rolls over correctly', () => {
+  assert.equal(defaultActionDue('2026-11-22'), '2026-11-23');
+  assert.equal(defaultActionDue('2026-12-31'), '2027-01-01');
+  assert.equal(defaultActionDue('2028-02-28'), '2028-02-29');
+  assert.match(defaultActionDue('nope'), /^\d{4}-\d{2}-\d{2}$/);
+
+  assert.equal(addDaysIso('2026-11-22', 5), '2026-11-27');
+  assert.equal(addDaysIso('2026-11-22'), '2026-11-23');
+  assert.equal(addDaysIso('nope'), '');
 });

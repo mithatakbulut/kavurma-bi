@@ -69,6 +69,7 @@ Giriş kartındaki bir demo hesabına tıklamak e-posta ve şifre alanlarını d
 | CSV indir | ✓ | ✓ | — |
 | Mesaj taslağı | ✓ | ✓ | — |
 | Aksiyon çöz / yeniden aç | ✓ | ✓ | — |
+| Yeni aksiyon oluştur | ✓ | ✓ | — |
 
 Davranış:
 
@@ -89,7 +90,7 @@ Davranış:
 - **Aboneler** — 24 kişilik tam liste; arama, Tümü/Riskli/Sağlıklı filtresi ve sıralama. Mobilde tablo, tüm alanları koruyan iki satırlı kartlara dönüşür.
 - **Toplu seçim** — `admin` ve `operations` rolleri satır onay kutularıyla abone seçebilir; başlıktaki **Tümünü seç** yalnızca o an filtrelenmiş listeyi kapsar. Seçim varken canlı bir çubuk seçili abone sayısını ve aylık plan değerini gösterir, seçilenleri UTF-8 BOM'lu RFC 4180 CSV olarak indirir (abone no, ad, plan, risk skoru, sinyal) ve seçimi temizler. `viewer` rolünde onay kutuları ve çubuk hiç görünmez.
 - **Abone detayı** — bir aboneye (tablo satırı, kart veya riskli abone satırı) tıklayınca sağdan detay çekmecesi açılır: risk skoru ve durumu, plan, üyelik süresi, son kutu, sinyal ve e-posta. Çekmeceden e-posta kopyalanabilir veya kişiye özel mesaj taslağı açılabilir.
-- **Aksiyonlar** — teslimat, ödeme ve geri kazanım kuyruğu; kategori/durum filtresi, telafi veya çözüm kaydı, çözüldü/yeniden aç ve mesaj taslağına geçiş. Yalnızca `admin` ve `operations` rolleri görür.
+- **Aksiyonlar** — teslimat, ödeme ve geri kazanım kuyruğu; kategori/durum filtresi, telafi veya çözüm kaydı, çözüldü/yeniden aç ve mesaj taslağına geçiş. Başlıktaki **+ Yeni aksiyon** düğmesi abone, kategori, hedef tarih ve operasyon notu isteyen bir pencere açar; eksik veya kısa not alanları `aria-invalid` ile işaretlenir, ilk hatalı alana odaklanılır ve Türkçe hata mesajı duyurulur. Geçerli form yeni bekleyen aksiyonu kuyruğun başına ekler, kategori/durum sayılarını ve özet çubuğunu anında günceller, pencereyi kapatır ve "Yeni aksiyon kuyruğa eklendi." bildirimini gösterir. Yalnızca `admin` ve `operations` rolleri görür.
 - **Kavurma partileri** — haftalık parti listesi, menşe, kavrum seviyesi, kutu/kg, durum ve not; durum filtresi. Üstteki **Kapasite Kullanımı & Uyarı Eşiği** paneli partilerin çekirdek kilosunu (442 kg) haftalık 2.100 kutuluk kapasiteyle (525 kg) karşılaştırır, yüzdeyi ve durumu (Normal / Eşik Yakın / Kapasite Aşımı) gösterir, %80 eşiğini çubuk üzerinde işaretler. **Atlanan Abone Etkisi** bölümü varsayılan olarak kapalıdır; açıldığında atlanan abone sayısını, ertelenen çekirdeği ve aylık plan değerini, ayrıca risk skoru 35 ve üzeri aboneleri listeler. Her satır `/aboneler?drawer=<abone no>&filter=risk` bağlantısıyla aboneyi riskli filtrede ve çekmecesi açık şekilde açar.
 - **CSV indir** — haftalık akışı ve abone listesini tek dosyada indirir. `viewer` rolünde gizlidir.
 - Klavye: `/` aramaya gider, `Esc` açık katmanı kapatır, tüm kontroller klavyeyle kullanılabilir.
