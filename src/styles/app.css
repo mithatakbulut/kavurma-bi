@@ -1319,6 +1319,211 @@ h1[tabindex="-1"]:focus { outline: none; }
 .modal-actions { margin-top: 20px; }
 .modal-actions .btn[hidden] { display: none; }
 
+/* ---------- roast batches: capacity & skipped impact ---------- */
+.capacity-panel { margin-top: var(--gap); }
+.capacity-chip { flex: none; }
+.pill.capacity-normal { background: var(--pill-positive-bg); color: var(--pill-positive-ink); }
+.pill.capacity-near { background: var(--pill-warning-bg); color: var(--pill-warning-ink); }
+.pill.capacity-over { background: var(--pill-negative-bg); color: var(--pill-negative-ink); }
+
+.capacity-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.capacity-figure {
+  font-size: 30px;
+  line-height: 34px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+.capacity-figure small {
+  margin-left: 4px;
+  color: var(--faint);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.capacity-share { color: var(--muted); font-size: 14px; }
+
+/* The track carries the utilization fill and the alert-threshold marker. Only
+   the fill is data; the marker is a fixed reference, so it is aria-hidden. */
+.capacity-track {
+  position: relative;
+  display: block;
+  height: 10px;
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--raised);
+}
+.capacity-fill {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--accent);
+  transition: width var(--t-ui) var(--ease-out);
+}
+.capacity-fill[data-band="normal"] { background: var(--positive); }
+.capacity-fill[data-band="near"] { background: var(--accent); }
+.capacity-fill[data-band="over"] { background: var(--negative); }
+.capacity-threshold {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: rgba(23, 26, 22, 0.4);
+}
+.capacity-note {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: 17px;
+}
+
+.impact-panel { margin: 12px 0 16px; }
+.impact-heading { font-size: var(--fs-section); line-height: 20px; }
+.impact-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-section);
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  text-align: left;
+}
+.impact-toggle:hover .impact-title { text-decoration: underline; text-underline-offset: 3px; }
+.impact-chevron {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  background: currentColor;
+  -webkit-mask: var(--chevron) center / 12px no-repeat;
+  mask: var(--chevron) center / 12px no-repeat;
+  transition: transform var(--t-ui) var(--ease-out);
+}
+.impact-toggle[aria-expanded="true"] .impact-chevron { transform: rotate(90deg); }
+.impact-count {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: var(--fs-small);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.impact-body {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+.impact-body[hidden] { display: none; }
+.impact-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px 16px;
+}
+.impact-stats dt { color: var(--faint); font-size: 11px; line-height: 15px; }
+.impact-stats dd {
+  margin: 1px 0 0;
+  font-size: 16px;
+  line-height: 21px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.impact-lead { margin-top: 14px; color: var(--muted); font-size: var(--fs-small); line-height: 17px; }
+.impact-empty {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: 17px;
+}
+.impact-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+}
+.impact-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.5fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 6px;
+  border-top: 1px solid var(--rule);
+  border-radius: 4px;
+  transition: background-color var(--t-hover) ease;
+}
+.impact-list li:first-child .impact-row { border-top: 0; }
+.impact-row:hover,
+.impact-row:focus-visible { background: var(--raised); }
+.impact-row:hover .impact-who .name { text-decoration: underline; text-underline-offset: 2px; }
+.impact-who { min-width: 0; }
+.impact-who .name {
+  display: block;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.impact-who .id {
+  display: block;
+  color: var(--faint);
+  font-family: var(--font-mono); /* taste-skill-ignore: IDs only */
+  font-size: 11px;
+  line-height: 14px;
+}
+.impact-signal {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.impact-row .pill { justify-self: end; font-variant-numeric: tabular-nums; }
+.impact-go { color: var(--accent); font-size: var(--fs-small); white-space: nowrap; }
+.impact-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+.impact-foot .meta { color: var(--faint); font-size: var(--fs-small); line-height: 16px; }
+
+@media (max-width: 860px) {
+  .capacity-figure { font-size: 24px; line-height: 28px; }
+  .impact-toggle { flex-wrap: wrap; }
+  .impact-count { width: 100%; margin-left: 20px; }
+  .impact-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .impact-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "who pill" "signal signal" "go go";
+    gap: 2px 12px;
+    padding: 9px 6px;
+  }
+  .impact-row .impact-who { grid-area: who; }
+  .impact-row .impact-signal { grid-area: signal; white-space: normal; }
+  .impact-row .pill { grid-area: pill; }
+  .impact-go { grid-area: go; }
+}
+
 /* ---------- authentication ---------- */
 .app[hidden],
 .auth[hidden],
