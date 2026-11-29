@@ -22,3 +22,7 @@ export const canActRole = (role) => ACTOR_ROLES.includes(role);
 // Only admin and operations may append to a subscriber's intervention log.
 // The viewer role gets the read-only log and no note form.
 export const canAddInterventionNote = (role) => canActRole(role);
+
+// Row selection and the bulk subscriber export are actor-only affordances:
+// the viewer role keeps the read-only list, with no checkboxes and no bulk bar.
+export const canBulkSelect = (role) => canActRole(role);

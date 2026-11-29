@@ -853,6 +853,55 @@ h1[tabindex="-1"]:focus { outline: none; }
 }
 .toolbar .spacer { flex: 1; }
 .result-count { color: var(--faint); font-size: var(--fs-small); }
+
+/* ---------- subscriber bulk selection ---------- */
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+  margin: 8px 0 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--accent-soft);
+}
+.bulk-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 18px;
+}
+.bulk-summary .bulk-value { font-variant-numeric: tabular-nums; font-weight: 500; }
+.bulk-sep { color: var(--faint); }
+.bulk-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bulk-actions .btn { height: 30px; }
+.subs-table .select-cell { width: 32px; }
+.row-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+}
+.row-check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.subs-table tbody tr.is-selected { background: var(--accent-soft); }
+.card-check { flex: none; }
+
+@media (max-width: 860px) {
+  .bulk-bar { align-items: stretch; }
+  .bulk-actions { width: 100%; justify-content: space-between; }
+}
 .chips { display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 6px; background: var(--raised); }
 .chip {
   height: 28px;
@@ -950,6 +999,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 .subs-cards { display: none; }
 .sub-row { border-radius: var(--radius-control); transition: background-color var(--t-hover) ease; }
 .sub-row:hover, .sub-row:focus-within { background: var(--raised); }
+.sub-row.is-selected { background: var(--accent-soft); }
 
 .empty-state {
   display: flex;
