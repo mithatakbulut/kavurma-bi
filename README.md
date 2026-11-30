@@ -8,7 +8,7 @@ Küçük bir BI dashboard demosu. Kavurma Roasters'ın (kurgusal bir İstanbul k
 
 ## Çalıştırma
 
-Vite + React uygulaması. Node 20 veya üstü gerekir.
+Vite + React uygulaması. Geliştirme için Node 24 kullanın; sürüm `.nvmrc` dosyasında sabitlenmiştir.
 
 ```bash
 npm install
