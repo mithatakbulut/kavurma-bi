@@ -16,7 +16,7 @@ files:
   - path: docs/architecture/overview.md
     strategy: merge
     template_version: 0.1.0
-    sha256: 5050da635330460ccfe2b64e8cff48074eb0f8b51e8b995187ea4c36122efd51
+    sha256: ce3e6f2f36537ab16513275b6742a138466b043d6f15ed95419364323ab9c6f3
     template_sha256: 5050da635330460ccfe2b64e8cff48074eb0f8b51e8b995187ea4c36122efd51
   - path: docs/testing/strategy.md
     strategy: merge
