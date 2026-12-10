@@ -137,3 +137,4 @@ Tasarım: tinted L-frame + beyaz çalışma sayfası; veri rengi kavurma amberi.
 - Node testleri bazı veri ve biçimlendirme kurallarını kapsar; rota ve rol davranışları için otomatik tarayıcı testi henüz yoktur.
 - Bu README satırı Attest otomatik QA (S6) kabul probe'udur: `main`'e merge, `Record Attest deployment` workflow'unun deployment kaydı açmasını ve Attest'in exact-SHA doğrulamasını tetikler. Uygulama davranışını değiştirmez.
 - İkinci satır: S6 kabul probe'unun devamı; ilk probe'da binding üretildiği ancak webhook ortam çözümlemesinin en eski ortamı seçtiği görüldü. Bu merge, Preview ortamı binding'iyle exact-SHA otomatik QA zincirini doğrular.
+- Üçüncü satır: webhook ortam çözümlemesi düzeltmesi sonrası probe; bağlı Kavurma Smoke ortamının seçilip 4 kayıtlı check'in exact-SHA ile koşması beklenir.
