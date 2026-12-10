@@ -135,3 +135,4 @@ Tasarım: tinted L-frame + beyaz çalışma sayfası; veri rengi kavurma amberi.
 - Canlı veri, API, gerçek mesaj gönderimi ve kalıcı aksiyon kaydı yok. Mesaj düğmesi yalnızca panoya kopyalar veya `mailto:` açar; çözülen aksiyonlar sayfa yenilenince sıfırlanır.
 - Uygulama JavaScript ve bir build adımı gerektirir. `file://` ile açılış desteklenmez; istemci yönlendirmesi için sunucu tarafında SPA fallback gerekir.
 - Node testleri bazı veri ve biçimlendirme kurallarını kapsar; rota ve rol davranışları için otomatik tarayıcı testi henüz yoktur.
+- Bu README satırı Attest otomatik QA (S6) kabul probe'udur: `main`'e merge, `Record Attest deployment` workflow'unun deployment kaydı açmasını ve Attest'in exact-SHA doğrulamasını tetikler. Uygulama davranışını değiştirmez.
