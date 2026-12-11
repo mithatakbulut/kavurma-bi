@@ -29,6 +29,9 @@ const SORTERS = {
 
 const FILTERS = ['all', 'risk', 'healthy'];
 
+const PLAN_NAMES = data.plans.map((plan) => plan.name);
+const MIN_RISK_OPTIONS = [0, 35, 60, 80];
+
 const riskCustomers = data.customers.filter((customer) => customer.risk >= RISK_FLOOR);
 const healthyCustomers = data.customers.filter((customer) => customer.risk < RISK_FLOOR);
 
@@ -50,6 +53,11 @@ export default function Subscribers() {
   const rawFilter = searchParams.get('filter');
   const filter = FILTERS.includes(rawFilter) ? rawFilter : 'all';
   const query = normalizeQuery(searchParams.get('q') ?? '');
+  const rawPlan = searchParams.get('plan');
+  const plan = PLAN_NAMES.includes(rawPlan) ? rawPlan : 'all';
+  const rawMinRisk = Number.parseInt(searchParams.get('minrisk') ?? '', 10);
+  const minRisk = MIN_RISK_OPTIONS.includes(rawMinRisk) ? rawMinRisk : 0;
+  const hasActiveFilters = filter !== 'all' || query.trim() !== '' || plan !== 'all' || minRisk > 0;
 
   useEffect(() => {
     if (rawFilter && !FILTERS.includes(rawFilter)) {
@@ -63,11 +71,13 @@ export default function Subscribers() {
     let list = data.customers.slice();
     if (filter === 'risk') list = list.filter((customer) => customer.risk >= RISK_FLOOR);
     if (filter === 'healthy') list = list.filter((customer) => customer.risk < RISK_FLOOR);
+    if (plan !== 'all') list = list.filter((customer) => customer.plan === plan);
+    if (minRisk > 0) list = list.filter((customer) => customer.risk >= minRisk);
     if (query.trim()) list = list.filter((customer) => matchesQuery(customer, query));
     const sorter = SORTERS[sort] || SORTERS.risk;
     const direction = dir === 'asc' ? 1 : -1;
     return list.sort((a, b) => direction * sorter(a, b) || a.name.localeCompare(b.name, 'tr'));
-  }, [filter, sort, dir, query]);
+  }, [filter, plan, minRisk, sort, dir, query]);
 
   const counts = {
     all: data.customers.length,
@@ -147,6 +157,20 @@ export default function Subscribers() {
 
   // The toolbar search is URL state: ?q= survives reloads and deep links, and
   // the same query is applied to the rows below.
+  const setPlanParam = (next) => {
+    const params = new URLSearchParams(searchParams);
+    if (next === 'all') params.delete('plan');
+    else params.set('plan', next);
+    setSearchParams(params, { replace: true });
+  };
+
+  const setMinRiskParam = (next) => {
+    const params = new URLSearchParams(searchParams);
+    if (next === 0) params.delete('minrisk');
+    else params.set('minrisk', String(next));
+    setSearchParams(params, { replace: true });
+  };
+
   const setQueryParam = (next) => {
     const params = new URLSearchParams(searchParams);
     const value = normalizeQuery(next);
@@ -220,6 +244,30 @@ export default function Subscribers() {
             </button>
           ))}
         </div>
+        <label className="sr-only" htmlFor="sub-plan">Plan</label>
+        <select
+          className="select"
+          id="sub-plan"
+          value={plan}
+          onChange={(event) => setPlanParam(event.target.value)}
+        >
+          <option value="all">Tüm planlar</option>
+          {PLAN_NAMES.map((name) => (
+            <option key={name} value={name}>{name}</option>
+          ))}
+        </select>
+        <label className="sr-only" htmlFor="sub-minrisk">Minimum risk</label>
+        <select
+          className="select"
+          id="sub-minrisk"
+          value={minRisk}
+          onChange={(event) => setMinRiskParam(Number.parseInt(event.target.value, 10))}
+        >
+          <option value="0">Risk farketmez</option>
+          <option value="35">Risk ≥ 35</option>
+          <option value="60">Risk ≥ 60</option>
+          <option value="80">Risk ≥ 80</option>
+        </select>
         <span className="spacer" />
         <label className="sr-only" htmlFor="sub-sort">Sıralama</label>
         <select
@@ -242,14 +290,14 @@ export default function Subscribers() {
 
       <p className="result-count" aria-live="polite">
         {int.format(rows.length)} abone · {money(visibleMonthlyTotal(rows, PLAN_PRICE))}/ay listeleniyor
-        {(filter !== 'all' || query.trim()) && (
+        {hasActiveFilters && (
           <span>
             {' '}
             · filtre aktif{query.trim() ? ` (${query.trim()} araması)` : ''} ({int.format(data.customers.length)}{' '}
             abone toplam)
           </span>
         )}
-        {(filter !== 'all' || query.trim()) && (
+        {hasActiveFilters && (
           <>
             {' '}
             <button className="row-action" type="button" onClick={clearFilters}>
