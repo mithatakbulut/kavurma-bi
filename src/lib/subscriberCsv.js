@@ -46,6 +46,12 @@ export const selectionSummary = (customers, selected, monthlyByPlan = {}) => {
   return { count, monthlyTotal };
 };
 
+// The monthly value of exactly the rows the list currently shows, so a
+// filter or search changes the total together with the visible rows.
+export const visibleMonthlyTotal = (customers, monthlyByPlan = {}) =>
+  selectionSummary(customers, new Set(customers.map((customer) => customer.id)), monthlyByPlan)
+    .monthlyTotal;
+
 // RFC 4180: fields containing a comma, a double quote or a line break are
 // wrapped in double quotes, and inner double quotes are doubled. Turkish
 // characters are left as UTF-8; the BOM in buildSubscriberCsv lets Excel read
