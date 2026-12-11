@@ -295,8 +295,8 @@ export default function Subscribers() {
         {hasActiveFilters && (
           <span>
             {' '}
-            · filtre aktif{query.trim() ? ` (${query.trim()} araması)` : ''} ({int.format(data.customers.length)}{' '}
-            abone toplam)
+            · filtre aktif{query.trim() ? ` (${query.trim()} araması)` : ''} (toplam:{' '}
+            {int.format(data.customers.length)} abone)
           </span>
         )}
         {hasActiveFilters && (
