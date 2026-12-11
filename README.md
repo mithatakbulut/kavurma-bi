@@ -139,3 +139,4 @@ Tasarım: tinted L-frame + beyaz çalışma sayfası; veri rengi kavurma amberi.
 - İkinci satır: S6 kabul probe'unun devamı; ilk probe'da binding üretildiği ancak webhook ortam çözümlemesinin en eski ortamı seçtiği görüldü. Bu merge, Preview ortamı binding'iyle exact-SHA otomatik QA zincirini doğrular.
 - Üçüncü satır: webhook ortam çözümlemesi düzeltmesi sonrası probe; bağlı Kavurma Smoke ortamının seçilip 4 kayıtlı check'in exact-SHA ile koşması beklenir.
 - Dördüncü satır: üçüncü probe'un ardından binding ve exact-SHA otomatik QA zincirinin güncel durum doğrulaması; bağlı Kavurma Smoke ortamındaki kayıtlı check'lerin bu merge commit'i için koşması beklenir. Uygulama davranışını değiştirmez.
+- Beşinci satır: GitHub repository bağlantısı ve automatic QA binding'i yeniden kurulduktan sonra zincirin uçtan uca doğrulaması; bu merge'ün deployment kaydı ve bağlı kayıtlı check'leri exact-SHA ile tetiklemesi beklenir. Uygulama davranışını değiştirmez.
