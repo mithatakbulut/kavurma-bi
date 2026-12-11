@@ -251,9 +251,11 @@ export default function Subscribers() {
           value={plan}
           onChange={(event) => setPlanParam(event.target.value)}
         >
-          <option value="all">Tüm planlar</option>
+          <option value="all">Tüm planlar ({int.format(data.customers.length)})</option>
           {PLAN_NAMES.map((name) => (
-            <option key={name} value={name}>{name}</option>
+            <option key={name} value={name}>
+              {name} ({int.format(data.customers.filter((c) => c.plan === name).length)})
+            </option>
           ))}
         </select>
         <label className="sr-only" htmlFor="sub-minrisk">Minimum risk</label>
