@@ -14,7 +14,8 @@ import {
   selectionSummary,
   setAllSelected,
   subscriberCsvFileName,
-  toggleSelection
+  toggleSelection,
+  visibleMonthlyTotal
 } from '../lib/subscriberCsv.js';
 
 const SORTERS = {
@@ -239,7 +240,9 @@ export default function Subscribers() {
         </select>
       </div>
 
-      <p className="result-count" aria-live="polite">{int.format(rows.length)} abone</p>
+      <p className="result-count" aria-live="polite">
+        {int.format(rows.length)} abone · {money(visibleMonthlyTotal(rows, PLAN_PRICE))}/ay listeleniyor
+      </p>
 
       {canSelect && selectedCount > 0 && (
         <div className="bulk-bar" aria-live="polite">

@@ -9,7 +9,8 @@ import {
   selectionSummary,
   setAllSelected,
   subscriberCsvFileName,
-  toggleSelection
+  toggleSelection,
+  visibleMonthlyTotal
 } from '../src/lib/subscriberCsv.js';
 
 const PLAN_PRICE = Object.fromEntries(data.plans.map((plan) => [plan.name, plan.price]));
@@ -131,6 +132,19 @@ test('the export file name carries the snapshot date', () => {
     subscriberCsvFileName(data.snapshot.date),
     'kavurma-secili-aboneler-2026-11-22.csv'
   );
+});
+
+test('visibleMonthlyTotal sums exactly the rows it is given', () => {
+  const customers = [
+    { id: 'A', plan: 'Keşif' },
+    { id: 'B', plan: 'Ofis' },
+    { id: 'C', plan: 'Keşif' },
+    { id: 'D', plan: 'Bilinmeyen Plan' }
+  ];
+
+  assert.equal(visibleMonthlyTotal(customers, { Keşif: 549, Ofis: 1274 }), 2372);
+  assert.equal(visibleMonthlyTotal(customers.slice(0, 2), { Keşif: 549, Ofis: 1274 }), 1823);
+  assert.equal(visibleMonthlyTotal([], PLAN_PRICE), 0);
 });
 
 test('only admin and operations may select subscribers in bulk', () => {
