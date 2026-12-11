@@ -242,6 +242,14 @@ export default function Subscribers() {
 
       <p className="result-count" aria-live="polite">
         {int.format(rows.length)} abone · {money(visibleMonthlyTotal(rows, PLAN_PRICE))}/ay listeleniyor
+        {(filter !== 'all' || query.trim()) && (
+          <>
+            {' '}
+            <button className="row-action" type="button" onClick={clearFilters}>
+              Filtreyi temizle
+            </button>
+          </>
+        )}
       </p>
 
       {canSelect && selectedCount > 0 && (
