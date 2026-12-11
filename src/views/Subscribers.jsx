@@ -245,8 +245,8 @@ export default function Subscribers() {
         {(filter !== 'all' || query.trim()) && (
           <span>
             {' '}
-            · filtre aktif{query.trim() ? ` (${query.trim()} araması)` : ''} (toplam{' '}
-            {int.format(data.customers.length)} abone)
+            · filtre aktif{query.trim() ? ` (${query.trim()} araması)` : ''} ({int.format(data.customers.length)}{' '}
+            abone toplam)
           </span>
         )}
         {(filter !== 'all' || query.trim()) && (
