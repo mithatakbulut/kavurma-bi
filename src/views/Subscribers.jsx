@@ -246,7 +246,7 @@ export default function Subscribers() {
           <>
             {' '}
             <button className="row-action" type="button" onClick={clearFilters}>
-              Filtreyi temizle
+              Temizle
             </button>
           </>
         )}
