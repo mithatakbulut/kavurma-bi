@@ -266,9 +266,11 @@ export default function Subscribers() {
           onChange={(event) => setMinRiskParam(Number.parseInt(event.target.value, 10))}
         >
           <option value="0">Risk farketmez</option>
-          <option value="35">Risk ≥ 35</option>
-          <option value="60">Risk ≥ 60</option>
-          <option value="80">Risk ≥ 80</option>
+          {[35, 60, 80].map((threshold) => (
+            <option key={threshold} value={threshold}>
+              Risk ≥ {threshold} ({int.format(data.customers.filter((c) => c.risk >= threshold).length)})
+            </option>
+          ))}
         </select>
         <span className="spacer" />
         <label className="sr-only" htmlFor="sub-sort">Sıralama</label>
