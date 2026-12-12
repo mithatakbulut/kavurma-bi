@@ -235,7 +235,7 @@ export default function AuthView() {
           </form>
         </div>
 
-        <p className="auth-foot">Kavurma Roasters · demo verisi · gerçek müşteri bilgisi içermez</p>
+        <p className="auth-foot">Kavurma Roasters · demo verisi · gerçek müşteri bilgisi içermez (canlı ortam)</p>
       </div>
     </section>
   );
