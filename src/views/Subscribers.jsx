@@ -76,7 +76,7 @@ export default function Subscribers() {
     if (filter === 'healthy') list = list.filter((customer) => customer.risk < RISK_FLOOR);
     if (plan !== 'all') list = list.filter((customer) => customer.plan === plan);
     if (minRisk > 0) list = list.filter((customer) => customer.risk >= minRisk);
-    if (minMonths > 0) list = list.filter((customer) => customer.months >= minMonths);
+    if (minMonths > 0) list = list.filter((customer) => customer.months > minMonths);
     if (query.trim()) list = list.filter((customer) => matchesQuery(customer, query));
     const sorter = SORTERS[sort] || SORTERS.risk;
     const direction = dir === 'asc' ? 1 : -1;
