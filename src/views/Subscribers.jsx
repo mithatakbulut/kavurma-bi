@@ -31,6 +31,7 @@ const FILTERS = ['all', 'risk', 'healthy'];
 
 const PLAN_NAMES = data.plans.map((plan) => plan.name);
 const MIN_RISK_OPTIONS = [0, 35, 60, 80];
+const MIN_MONTHS_OPTIONS = [0, 6, 12, 24];
 
 const riskCustomers = data.customers.filter((customer) => customer.risk >= RISK_FLOOR);
 const healthyCustomers = data.customers.filter((customer) => customer.risk < RISK_FLOOR);
@@ -57,7 +58,9 @@ export default function Subscribers() {
   const plan = PLAN_NAMES.includes(rawPlan) ? rawPlan : 'all';
   const rawMinRisk = Number.parseInt(searchParams.get('minrisk') ?? '', 10);
   const minRisk = MIN_RISK_OPTIONS.includes(rawMinRisk) ? rawMinRisk : 0;
-  const hasActiveFilters = filter !== 'all' || query.trim() !== '' || plan !== 'all' || minRisk > 0;
+  const rawMinMonths = Number.parseInt(searchParams.get('minmonths') ?? '', 10);
+  const minMonths = MIN_MONTHS_OPTIONS.includes(rawMinMonths) ? rawMinMonths : 0;
+  const hasActiveFilters = filter !== 'all' || query.trim() !== '' || plan !== 'all' || minRisk > 0 || minMonths > 0;
 
   useEffect(() => {
     if (rawFilter && !FILTERS.includes(rawFilter)) {
@@ -73,11 +76,12 @@ export default function Subscribers() {
     if (filter === 'healthy') list = list.filter((customer) => customer.risk < RISK_FLOOR);
     if (plan !== 'all') list = list.filter((customer) => customer.plan === plan);
     if (minRisk > 0) list = list.filter((customer) => customer.risk >= minRisk);
+    if (minMonths > 0) list = list.filter((customer) => customer.months >= minMonths);
     if (query.trim()) list = list.filter((customer) => matchesQuery(customer, query));
     const sorter = SORTERS[sort] || SORTERS.risk;
     const direction = dir === 'asc' ? 1 : -1;
     return list.sort((a, b) => direction * sorter(a, b) || a.name.localeCompare(b.name, 'tr'));
-  }, [filter, plan, minRisk, sort, dir, query]);
+  }, [filter, plan, minRisk, minMonths, sort, dir, query]);
 
   const counts = {
     all: data.customers.length,
@@ -168,6 +172,13 @@ export default function Subscribers() {
     const params = new URLSearchParams(searchParams);
     if (next === 0) params.delete('minrisk');
     else params.set('minrisk', String(next));
+    setSearchParams(params, { replace: true });
+  };
+
+  const setMinMonthsParam = (next) => {
+    const params = new URLSearchParams(searchParams);
+    if (next === 0) params.delete('minmonths');
+    else params.set('minmonths', String(next));
     setSearchParams(params, { replace: true });
   };
 
@@ -269,6 +280,20 @@ export default function Subscribers() {
           {[35, 60, 80].map((threshold) => (
             <option key={threshold} value={threshold}>
               Risk ≥ {threshold} ({int.format(data.customers.filter((c) => c.risk >= threshold).length)})
+            </option>
+          ))}
+        </select>
+        <label className="sr-only" htmlFor="sub-minmonths">Minimum üyelik</label>
+        <select
+          className="select"
+          id="sub-minmonths"
+          value={minMonths}
+          onChange={(event) => setMinMonthsParam(Number.parseInt(event.target.value, 10))}
+        >
+          <option value="0">Üyelik süresi farketmez</option>
+          {[6, 12, 24].map((threshold) => (
+            <option key={threshold} value={threshold}>
+              {threshold}+ ay üyelik ({int.format(data.customers.filter((c) => c.months >= threshold).length)})
             </option>
           ))}
         </select>
