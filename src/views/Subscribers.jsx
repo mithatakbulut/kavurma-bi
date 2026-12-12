@@ -31,7 +31,7 @@ const FILTERS = ['all', 'risk', 'healthy'];
 
 const PLAN_NAMES = data.plans.map((plan) => plan.name);
 const MIN_RISK_OPTIONS = [0, 35, 60, 80];
-const MIN_MONTHS_OPTIONS = [0, 6, 12, 24];
+const MIN_MONTHS_OPTIONS = [0, 6, 12, 18, 24];
 
 const riskCustomers = data.customers.filter((customer) => customer.risk >= RISK_FLOOR);
 const healthyCustomers = data.customers.filter((customer) => customer.risk < RISK_FLOOR);
@@ -291,7 +291,7 @@ export default function Subscribers() {
           onChange={(event) => setMinMonthsParam(Number.parseInt(event.target.value, 10))}
         >
           <option value="0">Üyelik süresi farketmez</option>
-          {[6, 12, 24].map((threshold) => (
+          {[6, 12, 18, 24].map((threshold) => (
             <option key={threshold} value={threshold}>
               {threshold}+ ay üyelik ({int.format(data.customers.filter((c) => c.months >= threshold).length)})
             </option>
